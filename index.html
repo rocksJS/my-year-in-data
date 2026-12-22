@@ -62,6 +62,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
           <span class="btn-text">PNG</span>
         </button>
+        <button class="tool-btn tool-btn--hour" id="hourBtn" type="button" aria-pressed="false" aria-label="Режим отображения: 30 минут" title="Режим 1 час: объединить 2 ячейки по 30 минут в одну (H)">H</button>
         <button class="tool-btn tool-btn--embed" id="embedBtn" type="button" title="Встроить открытку в GitHub-профиль" aria-label="Встроить в GitHub-профиль">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
           <span class="btn-text">GitHub</span>
@@ -73,6 +74,12 @@
         <button class="tool-btn tool-btn--reset" id="resetBtn" type="button" title="Сделать все ячейки серыми (Ctrl+Z — вернуть)" aria-label="Сбросить: сделать все ячейки серыми">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
           <span class="btn-text">Сбросить</span>
+        </button>
+        <span class="toolbar-divider" id="authDivider" aria-hidden="true" hidden></span>
+        <button class="tool-btn tool-btn--auth" id="authBtn" type="button" aria-label="Войти в аккаунт" aria-haspopup="dialog" title="Войти в аккаунт" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.4 3.8-5.4 7.5-5.4s6.7 2 7.5 5.4"/></svg>
+          <span class="btn-text" id="authBtnText">Войти</span>
+          <span class="auth-dot" aria-hidden="true"></span>
         </button>
       </div>
     </header>
@@ -126,7 +133,7 @@
   <div class="picker" id="picker" role="dialog" aria-label="Выбор категории" tabindex="-1" hidden>
     <div class="picker-head">
       <div>
-        <div class="picker-kicker">Куда отнести эти 30 минут?</div>
+        <div class="picker-kicker" id="pickerKicker">Куда отнести эти 30 минут?</div>
         <div class="picker-when">
           <span id="pickerDate">14 марта, суббота</span>
           <span class="picker-time" id="pickerTime">09:00–09:30</span>
@@ -159,7 +166,7 @@
         </li>
         <li>
           <span class="step-n" aria-hidden="true">2</span>
-          <div><strong>Опубликуйте приложение</strong> на GitHub Pages (готовый workflow лежит в <code>.github/workflows/pages.yml</code>) и подставьте свою ссылку вместо <code>USERNAME</code>.</div>
+          <div><strong>Опубликуйте приложение</strong> на GitHub Pages (готовый workflow лежит в <code>.github/workflows/pages.yml</code>) — ссылка на этот сайт уже подставлена в код ниже.</div>
         </li>
         <li>
           <span class="step-n" aria-hidden="true">3</span>
@@ -177,6 +184,49 @@
         <button class="btn btn--ghost" id="embedPngBtn" type="button">Скачать PNG</button>
         <button class="btn btn--primary" id="embedSvgBtn" type="button">Скачать SVG</button>
       </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="authBackdrop" hidden>
+    <div class="modal modal--auth" role="dialog" aria-modal="true" aria-labelledby="authTitle" aria-describedby="authLead" tabindex="-1">
+      <button class="embed-close" id="authClose" type="button" aria-label="Закрыть окно" title="Закрыть (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <h2 id="authTitle">Вход в аккаунт</h2>
+      <p class="auth-lead" id="authLead">Войдите, чтобы сохранять свой год в облаке и открывать его на любом устройстве.</p>
+
+      <div id="authSignedOut">
+        <form class="auth-form" id="authEmailForm" novalidate>
+          <label class="auth-label" for="authEmail">Email</label>
+          <input class="auth-input" id="authEmail" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+          <button class="btn btn--primary auth-submit" id="authEmailSubmit" type="submit">Получить ссылку для входа</button>
+        </form>
+        <div class="auth-divider" aria-hidden="true"><span>или</span></div>
+        <button class="btn auth-google" id="authGoogleBtn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A11.99 11.99 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29A7.2 7.2 0 0 1 4.89 12c0-.8.14-1.57.38-2.29V6.62H1.29A11.99 11.99 0 0 0 0 12c0 1.94.47 3.77 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75z"/>
+          </svg>
+          Продолжить с Google
+        </button>
+        <p class="auth-note">Ссылка для входа придёт на почту — пароль не нужен. Данные хранятся в вашем аккаунте и видны только вам.</p>
+      </div>
+
+      <div id="authSignedIn" hidden>
+        <div class="auth-account">
+          <span class="auth-avatar" id="authAvatar" aria-hidden="true"></span>
+          <div class="auth-account-copy">
+            <span class="auth-account-email" id="authEmailLabel"></span>
+            <span class="auth-account-status" id="authStatusLabel">Сохранено в облаке</span>
+          </div>
+        </div>
+        <p class="auth-note">Изменения сохраняются автоматически и синхронизируются между устройствами. Свой фоновый рисунок пока хранится только в этом браузере.</p>
+        <button class="btn btn--ghost auth-signout" id="authSignOutBtn" type="button">Выйти</button>
+      </div>
+
+      <p class="auth-message" id="authMessage" role="status" aria-live="polite" hidden></p>
     </div>
   </div>
 
@@ -203,7 +253,10 @@
     <div class="noscript">Для работы интерактивного календаря нужен JavaScript.</div>
   </noscript>
 
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="demo-data.js"></script>
   <script src="app.js"></script>
+  <script src="auth.js"></script>
 </body>
 </html>

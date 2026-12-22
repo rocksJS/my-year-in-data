@@ -34,11 +34,13 @@
   }
 
   const SLOTS = 48;
+  const HOURS = 24;
   const TAU = Math.PI * 2;
   const HALF_PI = Math.PI / 2;
   const STORAGE_PREFIX = 'my-year-in-data:v1:';
   const LAST_YEAR_KEY = 'my-year-in-data:last-year';
   const BG_STORAGE_KEY = 'my-year-in-data:background';
+  const MODE_STORAGE_KEY = 'my-year-in-data:cell-mode';
   const BG_SMALL_BYTES = 1.2 * 1024 * 1024;
   const BG_MAX_FILE_BYTES = 30 * 1024 * 1024;
   const BG_MAX_SIDE = 2560;
@@ -77,6 +79,7 @@
     undoBtn: $('undoBtn'),
     redoBtn: $('redoBtn'),
     exportBtn: $('exportBtn'),
+    hourBtn: $('hourBtn'),
     embedBtn: $('embedBtn'),
     bgBtn: $('bgBtn'),
     resetBtn: $('resetBtn'),
@@ -106,6 +109,7 @@
     hint: $('hint'),
     tooltip: $('tooltip'),
     picker: $('picker'),
+    pickerKicker: $('pickerKicker'),
     pickerDate: $('pickerDate'),
     pickerTime: $('pickerTime'),
     pickerClose: $('pickerClose'),
@@ -115,6 +119,7 @@
     zoomReset: $('zoomReset'),
     zoomIn: $('zoomIn'),
     embedBackdrop: $('embedBackdrop'),
+    authBackdrop: $('authBackdrop'),
     embedClose: $('embedClose'),
     embedPreviewImg: $('embedPreviewImg'),
     embedFileName: $('embedFileName'),
@@ -165,6 +170,7 @@
     bgDataUrl: null,
     bgName: '',
     bgPopoverOpen: false,
+    compactHours: false,
     parallax: { tx: 0, ty: 0, cx: 0, cy: 0, raf: 0 }
   };
 
@@ -224,8 +230,54 @@
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   }
 
-  function formatTime(slot) {
-    return `${minutesToHHMM(slot * 30)}–${minutesToHHMM(slot * 30 + 30)}`;
+  function rowsPerDay() {
+    return state.compactHours ? HOURS : SLOTS;
+  }
+
+  function cellMinutes() {
+    return state.compactHours ? 60 : 30;
+  }
+
+  function cellsPerYear(dayCount = state.dayCount) {
+    return dayCount * rowsPerDay();
+  }
+
+  function cellDurationLabel() {
+    return state.compactHours ? '1 час' : '30 минут';
+  }
+
+  function formatTime(row) {
+    const step = cellMinutes();
+    return `${minutesToHHMM(row * step)}–${minutesToHHMM(row * step + step)}`;
+  }
+
+  function formatHalfTime(baseSlot) {
+    return `${minutesToHHMM(baseSlot * 30)}–${minutesToHHMM(baseSlot * 30 + 30)}`;
+  }
+
+  // Базовые получасовые слоты (0…47), которые объединяет строка отображения.
+  function baseSlotsForRow(row) {
+    return state.compactHours ? [row * 2, row * 2 + 1] : [row];
+  }
+
+  function rowFromBaseSlot(baseSlot) {
+    return state.compactHours ? Math.floor(baseSlot / 2) : baseSlot;
+  }
+
+  function rowCategories(day, row) {
+    const base = day * SLOTS;
+    return baseSlotsForRow(row).map((s) => state.cells[base + s]);
+  }
+
+  function sameRowCategory(cats) {
+    return cats.every((value) => value === cats[0]) ? cats[0] : -1;
+  }
+
+  function describeRowCategories(cats) {
+    if (cats.length === 2 && cats[0] !== cats[1]) {
+      return `${categoryAt(cats[0]).ru} → ${categoryAt(cats[1]).ru}`;
+    }
+    return categoryAt(cats[0]).ru;
   }
 
   function formatPercent(value) {
@@ -292,13 +344,45 @@
   }
 
   function saveCurrentYear() {
+    const updatedAt = Date.now();
+    let data = '';
+    for (let i = 0; i < state.cells.length; i++) data += String.fromCharCode(48 + state.cells[i]);
     try {
-      let data = '';
-      for (let i = 0; i < state.cells.length; i++) data += String.fromCharCode(48 + state.cells[i]);
-      window.localStorage.setItem(storageKey(state.year), JSON.stringify({ v: 1, data }));
+      window.localStorage.setItem(storageKey(state.year), JSON.stringify({ v: 1, data, updatedAt }));
     } catch (err) {
       // Приватный режим или переполнение хранилища: приложение продолжает работать в памяти.
     }
+    if (window.MyYearAuth && typeof window.MyYearAuth.pushLocalChange === 'function') {
+      window.MyYearAuth.pushLocalChange(state.year, data, updatedAt);
+    }
+  }
+
+  // Применяет год, пришедший из облачного аккаунта: обновляет localStorage и,
+  // если открыт этот же год, перерисовывает круг. Возвращает true при успехе.
+  function applyRemoteYear(year, data, updatedAt) {
+    const y = Number(year);
+    if (!Number.isInteger(y) || y < 2000 || y > 2100) return false;
+    const expected = daysInYear(y) * SLOTS;
+    if (typeof data !== 'string' || data.length !== expected) return false;
+    for (let i = 0; i < data.length; i++) {
+      const value = data.charCodeAt(i) - 48;
+      if (value < 0 || value > UNSET) return false;
+    }
+    const ts = Number.isFinite(updatedAt) && updatedAt > 0 ? updatedAt : Date.now();
+    try {
+      window.localStorage.setItem(storageKey(y), JSON.stringify({ v: 1, data, updatedAt: ts }));
+    } catch (err) {
+      // ignore
+    }
+    if (y === state.year) {
+      state.undo.length = 0;
+      state.redo.length = 0;
+      loadYearData(y);
+      drawBase();
+      drawOverlay();
+      syncUI();
+    }
+    return true;
   }
 
   function saveLastYear(year) {
@@ -315,6 +399,22 @@
       return Number.isFinite(value) ? clampYear(value) : CURRENT_YEAR;
     } catch (err) {
       return CURRENT_YEAR;
+    }
+  }
+
+  function readCompactMode() {
+    try {
+      return window.localStorage.getItem(MODE_STORAGE_KEY) === 'hour';
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function saveCompactMode() {
+    try {
+      window.localStorage.setItem(MODE_STORAGE_KEY, state.compactHours ? 'hour' : 'half');
+    } catch (err) {
+      // ignore
     }
   }
 
@@ -576,22 +676,23 @@
   // Геометрия круга
   // ---------------------------------------------------------------------------
 
-  function makeGeo(size, days, monthStarts) {
+  function makeGeo(size, days, monthStarts, rows = SLOTS) {
     const cx = size / 2;
     const cy = size / 2;
     const R_OUT = size * 0.402;
     const R_IN = size * 0.238;
     const ringW = R_OUT - R_IN;
-    const rowH = ringW / SLOTS;
+    const compact = rows === HOURS;
+    const rowH = ringW / rows;
     const dayAngle = TAU / days;
     const chordFactor = 2 * Math.sin(dayAngle / 2);
     const gapR = Math.min(0.8, Math.max(0.34, rowH * 0.27));
     const gapT = Math.min(1.2, Math.max(0.42, size * 0.00128));
     const cellH = Math.max(0.3, rowH - gapR);
-    const radius = Math.min(cellH * 0.34, size * 0.001);
+    const radius = Math.min(cellH * (compact ? 0.27 : 0.34), size * (compact ? 0.00145 : 0.001));
 
     const slots = [];
-    for (let s = 0; s < SLOTS; s++) {
+    for (let s = 0; s < rows; s++) {
       const r = R_IN + (s + 0.5) * rowH;
       slots.push({ r, h: cellH, w: Math.max(0.35, r * chordFactor - gapT) });
     }
@@ -604,6 +705,7 @@
       R_IN,
       ringW,
       rowH,
+      rows,
       dayAngle,
       days,
       monthStarts,
@@ -624,7 +726,7 @@
 
   function updateGeometry() {
     if (!state.size) return;
-    state.geo = makeGeo(state.size, state.dayCount, state.monthStarts);
+    state.geo = makeGeo(state.size, state.dayCount, state.monthStarts, rowsPerDay());
   }
 
   function dayRotation(day, geo) {
@@ -694,19 +796,40 @@
     ctx.restore();
   }
 
-  function drawCells(ctx, geo, cells) {
+  function drawCells(ctx, geo, cells, compactHours = state.compactHours) {
     const colors = ALL_CELL_COLORS;
     const days = geo.days;
+    const rows = geo.rows;
+    const useCompact = compactHours && rows === HOURS;
     for (let day = 0; day < days; day++) {
       ctx.save();
       ctx.translate(geo.cx, geo.cy);
       ctx.rotate(dayRotation(day, geo));
       const offset = day * SLOTS;
-      for (let slot = 0; slot < SLOTS; slot++) {
-        const sr = geo.slots[slot];
-        ctx.fillStyle = colors[cells[offset + slot]];
-        roundRectPath(ctx, sr.r - sr.h / 2, -sr.w / 2, sr.h, sr.w, geo.radius);
-        ctx.fill();
+      for (let row = 0; row < rows; row++) {
+        const sr = geo.slots[row];
+        const x = sr.r - sr.h / 2;
+        const y = -sr.w / 2;
+        const baseIndex = useCompact ? row * 2 : row;
+        const a = cells[offset + baseIndex];
+        const b = useCompact ? cells[offset + baseIndex + 1] : a;
+
+        if (a === b) {
+          ctx.fillStyle = colors[a];
+          roundRectPath(ctx, x, y, sr.h, sr.w, geo.radius);
+          ctx.fill();
+        } else {
+          // Смешанный час: две получасовые ячейки объединены в одну,
+          // внутренняя половина — первая категория, внешняя — вторая.
+          roundRectPath(ctx, x, y, sr.h, sr.w, geo.radius);
+          ctx.save();
+          ctx.clip();
+          ctx.fillStyle = colors[a];
+          ctx.fillRect(x, y, sr.h / 2, sr.w);
+          ctx.fillStyle = colors[b];
+          ctx.fillRect(x + sr.h / 2, y, sr.h / 2, sr.w);
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
@@ -1725,7 +1848,23 @@
   // ---------------------------------------------------------------------------
 
   function activeDialog() {
-    return dom.embedBackdrop.hidden ? null : dom.embedBackdrop.querySelector('.modal');
+    if (state.activeModal === 'embed' && !dom.embedBackdrop.hidden) return dom.embedBackdrop.querySelector('.modal');
+    if (state.activeModal === 'auth' && !dom.authBackdrop.hidden) return dom.authBackdrop.querySelector('.modal');
+    return null;
+  }
+
+  function openAuthModal() {
+    if (state.modalOpen) return;
+    state.modalOpen = true;
+    state.activeModal = 'auth';
+    state.lastFocusBeforeModal = document.activeElement;
+    hideTooltip();
+    dom.authBackdrop.hidden = false;
+    document.dispatchEvent(new CustomEvent('myid:auth-modal-open'));
+    window.requestAnimationFrame(() => {
+      const dialog = activeDialog();
+      if (dialog) dialog.focus({ preventScroll: true });
+    });
   }
 
   function clearEmbedPreview() {
@@ -1755,8 +1894,9 @@
   }
 
   function buildEmbedSnippet(year, fileName) {
+    const siteUrl = window.location.origin + window.location.pathname;
     return [
-      '<a href="https://USERNAME.github.io/my-year-in-data/">',
+      `<a href="${siteUrl}">`,
       `  <img src="${fileName}" alt="My Year in Data — ${year}" width="100%">`,
       '</a>'
     ].join('\n');
@@ -1786,6 +1926,7 @@
     state.modalOpen = false;
     state.activeModal = null;
     dom.embedBackdrop.hidden = true;
+    dom.authBackdrop.hidden = true;
     clearEmbedPreview();
     resetCopyButton();
     if (restoreFocus && state.lastFocusBeforeModal && document.contains(state.lastFocusBeforeModal)) {
@@ -2405,6 +2546,15 @@
       { duration: 640, delay: 300, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' }
     );
   }
+
+  // Публичный мостик для auth.js (вход и облачная синхронизация).
+  window.MyYearApp = {
+    openAuthModal,
+    closeAuthModal: () => closeModal(),
+    showToast,
+    getCurrentYear: () => state.year,
+    applyRemoteYear
+  };
 
   function init() {
     buildLegend();
