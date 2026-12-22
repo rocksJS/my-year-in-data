@@ -1022,14 +1022,27 @@
 
   function handleWheel(event) {
     if (state.modalOpen) return;
-    event.preventDefault();
+    const target = event.target instanceof Element ? event.target : null;
+    // Над панелями управления колесо не перехватываем: там может быть свой скролл.
+    if (target && target.closest('.topbar, .legend, .zoom-bar, .picker, .bg-popover, .modal, .modal-backdrop')) return;
+
     const delta = normalizeWheelDelta(event);
     if (!delta) return;
+    // На исходном масштабе колесо вниз не блокируем (например, для прокрутки страницы на мобильном).
+    if (state.zoom <= 1.001 && delta > 0) return;
+    event.preventDefault();
 
     const factor = clamp(Math.exp(-delta * 0.0017), 0.72, 1.4);
     const before = state.zoom;
+    const overCircle = !!eventToCell(event.clientX, event.clientY);
+    // Над самим кругом (кольцом ячеек) приближаем к точке под курсором,
+    // над фоном — вокруг текущего центра круга.
+    const anchor = overCircle
+      ? { x: event.clientX, y: event.clientY }
+      : { x: state.baseCenter.x + state.panX, y: state.baseCenter.y + state.panY };
+
     dom.chartWrap.style.transition = '';
-    setZoom(state.zoom * factor, { x: event.clientX, y: event.clientY });
+    setZoom(state.zoom * factor, anchor);
 
     if (state.zoom !== before) {
       const hit = eventToCell(event.clientX, event.clientY);
@@ -2152,7 +2165,8 @@
       updateHover(null, 0, 0);
     });
 
-    dom.chartWrap.addEventListener('wheel', handleWheel, { passive: false });
+    // Колесо мыши работает и над кругом, и в любом месте фона.
+    window.addEventListener('wheel', handleWheel, { passive: false });
 
     dom.chartWrap.addEventListener('click', (event) => {
       if (state.suppressClick) {
