@@ -155,6 +155,8 @@
     panY: 0,
     baseCenter: { x: 0, y: 0 },
     drag: null,
+    rightDrag: null,
+    shiftDrag: null,
     suppressClick: false,
     hovered: null,
     selected: null,
@@ -1519,7 +1521,8 @@
       dom.hint.innerHTML =
         `<kbd class="h-kbd">1</kbd><span>–</span><kbd class="h-kbd">9</kbd><span class="h-accent">выбрать категорию</span>` +
         `<span class="h-sep">·</span><kbd class="h-kbd">0</kbd><span>не выбрано</span>` +
-        `<span class="h-sep">·</span><span>Shift+клик / ПКМ — несколько ячеек</span>` +
+        `<span class="h-sep">·</span><span>Shift+ЛКМ — свободный выбор</span>` +
+        `<span class="h-sep">·</span><span>ПКМ+протяжка — диапазон в дне</span>` +
         `<span class="h-sep">·</span><kbd class="h-kbd">Esc</kbd><span>снять выделение</span>` +
         (zoomed ? `<span class="h-sep">·</span><span>колесо — масштаб</span>` : '');
     } else if (zoomed) {
@@ -1531,8 +1534,8 @@
       dom.hint.innerHTML =
         `<span>Наведите на ячейку, чтобы увидеть момент времени</span>` +
         `<span class="h-sep">·</span><span class="h-accent">клик — редактировать</span>` +
-        `<span class="h-sep">·</span><span>Shift+клик или ПКМ — несколько ячеек</span>` +
-        `<span class="h-sep">·</span><span>колесо — масштаб</span>`;
+        `<span class="h-sep">·</span><span>Shift+ЛКМ — свободный выбор ячеек</span>` +
+        `<span class="h-sep">·</span><span>ПКМ+протяжка — диапазон в одном дне</span>`;
     }
   }
 
@@ -1720,31 +1723,29 @@
     announce(describeSelection());
   }
 
-  // Shift+клик: диапазон ячеек от опорной (state.selected) до кликнутой.
-  function extendSelectionTo(day, slot) {
-    const targetIdx = day * SLOTS + slot;
-    if (!state.selected) {
-      selectCell(day, slot, { openPicker: false });
-      return;
+  // Применяет набор индексов как выделение (опорная ячейка — anchorIdx).
+  function applySelectionIndices(indices, anchorIdx) {
+    const unique = Array.from(new Set(indices))
+      .filter((idx) => idx >= 0 && idx < state.dayCount * SLOTS)
+      .sort((a, b) => a - b);
+    if (!unique.length) {
+      clearSelection();
+      return false;
     }
-    const anchorIdx = state.selected.day * SLOTS + state.selected.slot;
-    const from = Math.min(anchorIdx, targetIdx);
-    const to = Math.max(anchorIdx, targetIdx);
-    const indices = [];
-    for (let i = from; i <= to; i++) indices.push(i);
-    state.multi = indices.length > 1 ? indices : [];
+    if (unique.indexOf(anchorIdx) === -1) anchorIdx = unique[0];
+    state.selected = { day: Math.floor(anchorIdx / SLOTS), slot: anchorIdx % SLOTS };
+    state.multi = unique.length > 1 ? unique : [];
     state.previewCat = null;
     state.hovered = null;
-    hidePickerSilently();
     hideTooltip();
     refreshCursor();
     drawOverlay();
     syncUI();
-    announce(describeSelection());
+    return true;
   }
 
-  // Правая кнопка мыши: добавить ячейку к выбранным или убрать её из выбора.
-  function toggleCellSelection(day, slot) {
+  // Shift+клик: переключить одну ячейку в выбранных (дни могут быть любыми).
+  function toggleShiftCell(day, slot, pointer) {
     const idx = day * SLOTS + slot;
     const current = selectedIndices();
     const exists = current.indexOf(idx) !== -1;
@@ -1753,19 +1754,154 @@
       clearSelection();
       return;
     }
-    let anchorIdx = state.selected ? state.selected.day * SLOTS + state.selected.slot : next[0];
-    if (next.indexOf(anchorIdx) === -1) anchorIdx = next[0];
-    next.sort((a, b) => a - b);
-    state.selected = { day: Math.floor(anchorIdx / SLOTS), slot: anchorIdx % SLOTS };
-    state.multi = next.length > 1 ? next : [];
+    const anchorIdx = state.selected ? state.selected.day * SLOTS + state.selected.slot : idx;
+    applySelectionIndices(next, anchorIdx);
+    openPicker(pointer);
+    announce(describeSelection());
+  }
+
+  // Shift+ЛКМ: свободное выделение ячеек «рисованием» по квадратикам,
+  // в том числе из разных дней. Протяжка добавляет ячейки к выбранным.
+  function beginShiftSelection(event) {
+    if (state.modalOpen || event.button !== 0 || !event.shiftKey) return false;
+    const hit = eventToCell(event.clientX, event.clientY);
+    if (!hit) return false;
+    const current = selectedIndices();
+    const idx = hit.day * SLOTS + hit.slot;
+    const painted = new Set(current);
+    const startWasSelected = painted.has(idx);
+    painted.add(idx);
+    const anchorIdx = state.selected ? state.selected.day * SLOTS + state.selected.slot : idx;
+    state.shiftDrag = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+      startIdx: idx,
+      startWasSelected,
+      anchorIdx,
+      painted
+    };
+    hidePickerSilently();
+    try {
+      dom.chartWrap.setPointerCapture(event.pointerId);
+    } catch (err) {
+      // ignore
+    }
+    applySelectionIndices(Array.from(painted), anchorIdx);
+    return true;
+  }
+
+  function updateShiftSelection(event) {
+    const drag = state.shiftDrag;
+    if (!drag || event.pointerId !== drag.id) return false;
+    const hit = eventToCell(event.clientX, event.clientY);
+    const hitIdx = hit ? hit.day * SLOTS + hit.slot : -1;
+    if (!drag.moved) {
+      const farEnough = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6;
+      if (farEnough || (hitIdx >= 0 && hitIdx !== drag.startIdx)) drag.moved = true;
+    }
+    if (!drag.moved) return true;
+    if (hitIdx < 0 || drag.painted.has(hitIdx)) return true;
+    drag.painted.add(hitIdx);
+    applySelectionIndices(Array.from(drag.painted), drag.anchorIdx);
+    return true;
+  }
+
+  function endShiftSelection(event, cancelled) {
+    const drag = state.shiftDrag;
+    if (!drag || event.pointerId !== drag.id) return;
+    state.shiftDrag = null;
+    try {
+      dom.chartWrap.releasePointerCapture(event.pointerId);
+    } catch (err) {
+      // ignore
+    }
+    if (cancelled) return;
+    if (!drag.moved && drag.startWasSelected) {
+      // Shift+клик по уже выбранной ячейке без протяжки — убрать её из выбора.
+      const next = selectedIndices().filter((i) => i !== drag.startIdx);
+      if (!next.length) {
+        clearSelection();
+      } else {
+        const anchorIdx = next.indexOf(drag.anchorIdx) !== -1 ? drag.anchorIdx : next[0];
+        applySelectionIndices(next, anchorIdx);
+      }
+    }
+    state.suppressClick = true;
+    window.setTimeout(() => {
+      state.suppressClick = false;
+    }, 0);
+    if (state.selected) {
+      openPicker();
+      announce(describeSelection());
+    }
+  }
+
+  // ПКМ с зажатием и протяжкой: выделить диапазон ячеек в одном дне.
+  function beginRightSelection(event) {
+    if (state.modalOpen || event.button !== 2) return false;
+    const hit = eventToCell(event.clientX, event.clientY);
+    if (!hit) return false;
+    state.rightDrag = {
+      id: event.pointerId,
+      day: hit.day,
+      startSlot: hit.slot,
+      endSlot: hit.slot
+    };
+    state.selected = { day: hit.day, slot: hit.slot };
+    state.multi = [];
     state.previewCat = null;
     state.hovered = null;
     hidePickerSilently();
     hideTooltip();
-    refreshCursor();
+    try {
+      dom.chartWrap.setPointerCapture(event.pointerId);
+    } catch (err) {
+      // ignore
+    }
     drawOverlay();
     syncUI();
-    announce(describeSelection());
+    return true;
+  }
+
+  function updateRightSelection(event) {
+    const drag = state.rightDrag;
+    if (!drag || event.pointerId !== drag.id) return false;
+    const hit = eventToCell(event.clientX, event.clientY);
+    // Диапазон ограничен одним днём: ячейки других дней игнорируются.
+    if (!hit || hit.day !== drag.day || hit.slot === drag.endSlot) return true;
+    drag.endSlot = hit.slot;
+    const from = Math.min(drag.startSlot, drag.endSlot);
+    const to = Math.max(drag.startSlot, drag.endSlot);
+    const base = drag.day * SLOTS;
+    const indices = [];
+    for (let s = from; s <= to; s++) indices.push(base + s);
+    state.selected = { day: drag.day, slot: drag.startSlot };
+    state.multi = indices.length > 1 ? indices : [];
+    state.previewCat = null;
+    state.hovered = null;
+    hideTooltip();
+    drawOverlay();
+    syncUI();
+    return true;
+  }
+
+  function endRightSelection(event, cancelled) {
+    const drag = state.rightDrag;
+    if (!drag || event.pointerId !== drag.id) return;
+    state.rightDrag = null;
+    try {
+      dom.chartWrap.releasePointerCapture(event.pointerId);
+    } catch (err) {
+      // ignore
+    }
+    if (cancelled) return;
+    refreshCursor();
+    if (state.selected) {
+      openPicker();
+      announce(describeSelection());
+    }
   }
 
   function clearSelection() {
@@ -2487,8 +2623,10 @@
 
     // Наведение, перетаскивание и клики по кругу.
     dom.chartWrap.addEventListener('pointermove', (event) => {
-      if (event.pointerType === 'touch') return;
       if (state.modalOpen) return;
+      if (state.shiftDrag && updateShiftSelection(event)) return;
+      if (state.rightDrag && updateRightSelection(event)) return;
+      if (event.pointerType === 'touch') return;
       if (state.drag && moveDrag(event)) return;
       const hit = eventToCell(event.clientX, event.clientY);
       updateHover(hit, event.clientX, event.clientY);
@@ -2496,11 +2634,39 @@
 
     dom.chartWrap.addEventListener('pointerdown', (event) => {
       if (state.modalOpen) return;
+      if (event.button === 0 && event.shiftKey) {
+        if (beginShiftSelection(event)) event.preventDefault();
+        return;
+      }
+      if (event.button === 2) {
+        if (beginRightSelection(event)) event.preventDefault();
+        return;
+      }
       beginDrag(event);
     });
 
-    dom.chartWrap.addEventListener('pointerup', endDrag);
-    dom.chartWrap.addEventListener('pointercancel', endDrag);
+    dom.chartWrap.addEventListener('pointerup', (event) => {
+      if (state.shiftDrag) {
+        endShiftSelection(event, false);
+        return;
+      }
+      if (state.rightDrag) {
+        endRightSelection(event, false);
+        return;
+      }
+      endDrag(event);
+    });
+    dom.chartWrap.addEventListener('pointercancel', (event) => {
+      if (state.shiftDrag) {
+        endShiftSelection(event, true);
+        return;
+      }
+      if (state.rightDrag) {
+        endRightSelection(event, true);
+        return;
+      }
+      endDrag(event);
+    });
 
     dom.chartWrap.addEventListener('pointerleave', () => {
       if (state.modalOpen || state.drag) return;
@@ -2522,7 +2688,7 @@
         return;
       }
       if (event.shiftKey) {
-        extendSelectionTo(hit.day, hit.slot);
+        toggleShiftCell(hit.day, hit.slot, { x: event.clientX, y: event.clientY });
         return;
       }
       selectCell(hit.day, hit.slot, {
@@ -2533,9 +2699,6 @@
 
     dom.chartWrap.addEventListener('contextmenu', (event) => {
       event.preventDefault();
-      if (state.modalOpen) return;
-      const hit = eventToCell(event.clientX, event.clientY);
-      if (hit) toggleCellSelection(hit.day, hit.slot);
     });
 
     // Закрытие поповеров кликом вне них (pointerdown раньше click).
