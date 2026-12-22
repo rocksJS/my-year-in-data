@@ -1865,13 +1865,34 @@
     return true;
   }
 
+  // Ближайшая к курсору ячейка исходного дня (в пределах того же дня).
+  function nearestSlotInDay(day, clientX, clientY) {
+    let bestSlot = 0;
+    let bestDist = Infinity;
+    for (let slot = 0; slot < SLOTS; slot++) {
+      const pt = cellClientPoint(day, slot);
+      const dx = pt.x - clientX;
+      const dy = pt.y - clientY;
+      const dist = dx * dx + dy * dy;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestSlot = slot;
+      }
+    }
+    return bestSlot;
+  }
+
   function updateRightSelection(event) {
     const drag = state.rightDrag;
     if (!drag || event.pointerId !== drag.id) return false;
     const hit = eventToCell(event.clientX, event.clientY);
-    // Диапазон ограничен одним днём: ячейки других дней игнорируются.
-    if (!hit || hit.day !== drag.day || hit.slot === drag.endSlot) return true;
-    drag.endSlot = hit.slot;
+    // Диапазон ограничен одним днём: если курсор ушёл в другой день
+    // (или вышел за пределы кольца), берём ближайшую к нему ячейку исходного дня.
+    const slot = hit && hit.day === drag.day
+      ? hit.slot
+      : nearestSlotInDay(drag.day, event.clientX, event.clientY);
+    if (slot === drag.endSlot) return true;
+    drag.endSlot = slot;
     const from = Math.min(drag.startSlot, drag.endSlot);
     const to = Math.max(drag.startSlot, drag.endSlot);
     const base = drag.day * SLOTS;
