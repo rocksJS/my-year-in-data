@@ -80,6 +80,7 @@
     embedBtn: $('embedBtn'),
     bgBtn: $('bgBtn'),
     resetBtn: $('resetBtn'),
+    customBg: $('customBg'),
     customBgImage: $('customBgImage'),
     bgFileInput: $('bgFileInput'),
     bgPopover: $('bgPopover'),
@@ -163,7 +164,8 @@
     stats: null,
     bgDataUrl: null,
     bgName: '',
-    bgPopoverOpen: false
+    bgPopoverOpen: false,
+    parallax: { tx: 0, ty: 0, cx: 0, cy: 0, raf: 0 }
   };
 
   const legendButtons = [];
@@ -346,6 +348,57 @@
     }
   }
 
+  function writeBgParallax() {
+    const p = state.parallax;
+    dom.customBg.style.setProperty('--px', p.cx.toFixed(4));
+    dom.customBg.style.setProperty('--py', p.cy.toFixed(4));
+  }
+
+  function bgParallaxTick() {
+    const p = state.parallax;
+    p.raf = 0;
+    if (!state.bgDataUrl) return;
+    const ease = 0.075;
+    p.cx += (p.tx - p.cx) * ease;
+    p.cy += (p.ty - p.cy) * ease;
+    if (Math.abs(p.tx - p.cx) < 0.0006) p.cx = p.tx;
+    if (Math.abs(p.ty - p.cy) < 0.0006) p.cy = p.ty;
+    writeBgParallax();
+    if (p.cx !== p.tx || p.cy !== p.ty) {
+      p.raf = window.requestAnimationFrame(bgParallaxTick);
+    }
+  }
+
+  function startBgParallax() {
+    const p = state.parallax;
+    if (!state.bgDataUrl || prefersReducedMotion) return;
+    if (!p.raf) p.raf = window.requestAnimationFrame(bgParallaxTick);
+  }
+
+  function setBgParallaxTarget(clientX, clientY) {
+    if (!state.bgDataUrl || prefersReducedMotion) return;
+    const p = state.parallax;
+    p.tx = clamp((clientX / Math.max(1, window.innerWidth) - 0.5) * 2, -1, 1);
+    p.ty = clamp((clientY / Math.max(1, window.innerHeight) - 0.5) * 2, -1, 1);
+    startBgParallax();
+  }
+
+  function resetBgParallaxTarget() {
+    if (!state.bgDataUrl) return;
+    state.parallax.tx = 0;
+    state.parallax.ty = 0;
+    startBgParallax();
+  }
+
+  function clearBgParallax() {
+    const p = state.parallax;
+    if (p.raf) window.cancelAnimationFrame(p.raf);
+    p.raf = 0;
+    p.tx = p.ty = p.cx = p.cy = 0;
+    dom.customBg.style.setProperty('--px', '0');
+    dom.customBg.style.setProperty('--py', '0');
+  }
+
   function applyBackground(dataUrl, opts = {}) {
     const on = !!dataUrl;
     state.bgDataUrl = on ? dataUrl : null;
@@ -359,9 +412,11 @@
       ? 'Свой фон включён: заменить или убрать изображение'
       : 'Добавить свой фоновый рисунок');
     if (on) dom.bgPreviewImg.src = dataUrl;
-    else dom.bgPreviewImg.removeAttribute('src');
-
-    if (!on) return true;
+    else {
+      dom.bgPreviewImg.removeAttribute('src');
+      clearBgParallax();
+      return true;
+    }
     return opts.persist ? storeBackground(dataUrl) : true;
   }
 
@@ -2061,6 +2116,20 @@
   // ---------------------------------------------------------------------------
 
   function bindEvents() {
+    // Параллакс пользовательского фона: реагирует на движение курсора и пальца.
+    window.addEventListener('pointermove', (event) => {
+      if (!state.bgDataUrl || state.modalOpen) return;
+      setBgParallaxTarget(event.clientX, event.clientY);
+    }, { passive: true });
+
+    const resetTouchParallax = (event) => {
+      if (event.pointerType === 'touch') resetBgParallaxTarget();
+    };
+    window.addEventListener('pointerup', resetTouchParallax, { passive: true });
+    window.addEventListener('pointercancel', resetTouchParallax, { passive: true });
+    document.documentElement.addEventListener('mouseleave', resetBgParallaxTarget);
+    window.addEventListener('blur', resetBgParallaxTarget);
+
     // Наведение, перетаскивание и клики по кругу.
     dom.chartWrap.addEventListener('pointermove', (event) => {
       if (event.pointerType === 'touch') return;

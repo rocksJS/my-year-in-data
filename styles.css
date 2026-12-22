@@ -73,10 +73,24 @@ body::after {
 
 .custom-bg__image {
   position: absolute;
-  inset: 0;
+  inset: -3.4%;
   background-position: center center;
   background-repeat: no-repeat;
   background-size: cover;
+  /* Параллакс: изображение плавно уходит в сторону, противоположную курсору. */
+  transform: translate3d(calc(var(--px, 0) * -24px), calc(var(--py, 0) * -17px), 0) scale(1.035);
+  will-change: transform;
+}
+
+.custom-bg__glow {
+  position: absolute;
+  inset: -10%;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(132, 168, 255, 0.16) 0%, rgba(118, 146, 255, 0.06) 30%, transparent 64%);
+  mix-blend-mode: screen;
+  /* Ближний слой: мягкое световое пятно движется вслед за курсором. */
+  transform: translate3d(calc(var(--px, 0) * 46px), calc(var(--py, 0) * 32px), 0);
+  will-change: transform;
 }
 
 .custom-bg__veil {
