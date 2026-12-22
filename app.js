@@ -1446,6 +1446,25 @@
     dom.redoBtn.disabled = state.redo.length === 0;
   }
 
+  function selectionSummary() {
+    const indices = selectedIndices();
+    if (!indices.length) return null;
+    let minDay = Infinity, maxDay = -Infinity, minSlot = Infinity, maxSlot = -Infinity;
+    for (const idx of indices) {
+      const day = Math.floor(idx / SLOTS);
+      const slot = idx % SLOTS;
+      if (day < minDay) minDay = day;
+      if (day > maxDay) maxDay = day;
+      if (slot < minSlot) minSlot = slot;
+      if (slot > maxSlot) maxSlot = slot;
+    }
+    return { count: indices.length, minDay, maxDay, minSlot, maxSlot };
+  }
+
+  function formatSlotRange(fromSlot, toSlot) {
+    return `${minutesToHHMM(fromSlot * 30)}–${minutesToHHMM((toSlot + 1) * 30)}`;
+  }
+
   function updateCenter() {
     const days = state.dayCount;
     dom.centerMeta.textContent = `${state.year} · ${days} ${pluralDays(days)} · ${(days * SLOTS).toLocaleString('ru-RU')} ячеек`;
@@ -1457,44 +1476,50 @@
     if (!hasSel) return;
 
     const indices = selectedIndices();
-    if (indices.length > 1) {
+    const summary = selectionSummary();
+    // Дата и промежуток времени показываются, только если все выбранные ячейки в одном дне.
+    if (indices.length > 1 && summary.minDay !== summary.maxDay) {
       dom.csDate.textContent = `Выбрано: ${indices.length} ячеек`;
       if (dom.csDot) dom.csDot.hidden = true;
       dom.csTime.hidden = true;
       dom.csTime.textContent = '';
-      if (state.previewCat != null) {
-        const cat = categoryAt(state.previewCat);
+    } else {
+      dom.csDate.textContent = formatFullDate(summary.minDay);
+      dom.csTime.textContent = formatSlotRange(summary.minSlot, summary.maxSlot);
+      if (dom.csDot) dom.csDot.hidden = false;
+      dom.csTime.hidden = false;
+    }
+
+    if (state.previewCat != null) {
+      const cat = categoryAt(state.previewCat);
+      dom.csSwatch.style.setProperty('--c', cat.color);
+      dom.csSwatch.style.setProperty('--rgb', cat.rgb);
+      dom.csName.textContent = cat.label;
+      dom.csRu.textContent = cat.ru;
+      return;
+    }
+
+    if (indices.length > 1) {
+      const firstVal = state.cells[indices[0]];
+      const uniform = indices.every((idx) => state.cells[idx] === firstVal);
+      if (uniform) {
+        const cat = categoryAt(firstVal);
         dom.csSwatch.style.setProperty('--c', cat.color);
         dom.csSwatch.style.setProperty('--rgb', cat.rgb);
         dom.csName.textContent = cat.label;
         dom.csRu.textContent = cat.ru;
       } else {
-        const firstVal = state.cells[indices[0]];
-        const uniform = indices.every((idx) => state.cells[idx] === firstVal);
-        if (uniform) {
-          const cat = categoryAt(firstVal);
-          dom.csSwatch.style.setProperty('--c', cat.color);
-          dom.csSwatch.style.setProperty('--rgb', cat.rgb);
-          dom.csName.textContent = cat.label;
-          dom.csRu.textContent = cat.ru;
-        } else {
-          dom.csSwatch.style.setProperty('--c', 'linear-gradient(135deg, #5c78ff, #aa69ff)');
-          dom.csSwatch.style.setProperty('--rgb', '140, 150, 175');
-          dom.csName.textContent = 'РАЗНЫЕ';
-          dom.csRu.textContent = 'Разные категории';
-        }
+        dom.csSwatch.style.setProperty('--c', 'linear-gradient(135deg, #5c78ff, #aa69ff)');
+        dom.csSwatch.style.setProperty('--rgb', '140, 150, 175');
+        dom.csName.textContent = 'РАЗНЫЕ';
+        dom.csRu.textContent = 'Разные категории';
       }
       return;
     }
 
-    if (dom.csDot) dom.csDot.hidden = false;
-    dom.csTime.hidden = false;
     const idx = sel.day * SLOTS + sel.slot;
     const actual = state.cells[idx];
-    const shown = state.previewCat != null ? state.previewCat : actual;
-    const cat = categoryAt(shown);
-    dom.csDate.textContent = formatFullDate(sel.day);
-    dom.csTime.textContent = formatTime(sel.slot);
+    const cat = categoryAt(actual);
     dom.csSwatch.style.setProperty('--c', cat.color);
     dom.csSwatch.style.setProperty('--rgb', cat.rgb);
     dom.csName.textContent = cat.label;
@@ -1565,16 +1590,16 @@
     });
 
     if (hasSel) {
-      const count = selectedIndices().length;
-      if (count > 1) {
+      const summary = selectionSummary();
+      if (summary.count > 1 && summary.minDay !== summary.maxDay) {
         dom.pickerKicker.textContent = 'Куда отнести выбранные ячейки?';
-        dom.pickerDate.textContent = `Выбрано: ${count} ячеек`;
+        dom.pickerDate.textContent = `Выбрано: ${summary.count} ячеек`;
         dom.pickerTime.textContent = '';
         dom.pickerTime.hidden = true;
       } else {
-        dom.pickerKicker.textContent = 'Куда отнести эти 30 минут?';
-        dom.pickerDate.textContent = formatFullDate(state.selected.day);
-        dom.pickerTime.textContent = formatTime(state.selected.slot);
+        dom.pickerKicker.textContent = summary.count > 1 ? 'Куда отнести выбранные ячейки?' : 'Куда отнести эти 30 минут?';
+        dom.pickerDate.textContent = formatFullDate(summary.minDay);
+        dom.pickerTime.textContent = formatSlotRange(summary.minSlot, summary.maxSlot);
         dom.pickerTime.hidden = false;
       }
     }
