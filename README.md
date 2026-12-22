@@ -209,7 +209,7 @@ python -m http.server 8080
 
    AAAA-записи необязательны, но желательны. Если домен обслуживает Cloudflare — отключите прокси (оранжевое облако), оставьте «DNS only».
 
-2. **GitHub Pages.** Репозиторий `rocksjs/my-year-in-data` → Settings → Pages → Custom domain: `fuckbody.online` → Save. В корне репозитория уже лежит файл `CNAME` с этим доменом. После проверки DNS (от нескольких минут до часа) включите **Enforce HTTPS**.
+2. **GitHub Pages.** Репозиторий `rocksJS/my-year-in-data` → Settings → Pages → Custom domain: `fuckbody.online` → Save. Для деплоя через GitHub Actions домен задаётся именно здесь, файл `CNAME` в репозитории не нужен. После проверки DNS (от нескольких минут до часа) включите **Enforce HTTPS**.
 
 3. **Supabase.** Убедитесь, что в Authentication → URL Configuration указаны `https://fuckbody.online/` и `https://fuckbody.online/**` (см. шаг 4 выше).
 
@@ -220,7 +220,6 @@ my-year-in-data/
 ├── .github/
 │   └── workflows/
 │       └── pages.yml              # автодеплой на GitHub Pages
-├── CNAME                          # домен fuckbody.online для GitHub Pages
 ├── index.html                     # разметка: шапка, сцена, легенда, picker, окна
 ├── styles.css                     # тёмная тема, сетка, адаптив, анимации
 ├── app.js                         # canvas-рендер, zoom/pan, история, экспорт PNG/SVG
