@@ -34,13 +34,11 @@
   }
 
   const SLOTS = 48;
-  const HOURS = 24;
   const TAU = Math.PI * 2;
   const HALF_PI = Math.PI / 2;
   const STORAGE_PREFIX = 'my-year-in-data:v1:';
   const LAST_YEAR_KEY = 'my-year-in-data:last-year';
   const BG_STORAGE_KEY = 'my-year-in-data:background';
-  const MODE_STORAGE_KEY = 'my-year-in-data:cell-mode';
   const BG_SMALL_BYTES = 1.2 * 1024 * 1024;
   const BG_MAX_FILE_BYTES = 30 * 1024 * 1024;
   const BG_MAX_SIDE = 2560;
@@ -79,7 +77,6 @@
     undoBtn: $('undoBtn'),
     redoBtn: $('redoBtn'),
     exportBtn: $('exportBtn'),
-    hourBtn: $('hourBtn'),
     embedBtn: $('embedBtn'),
     bgBtn: $('bgBtn'),
     resetBtn: $('resetBtn'),
@@ -99,6 +96,7 @@
     centerSelection: $('centerSelection'),
     csDate: $('csDate'),
     csTime: $('csTime'),
+    csDot: document.querySelector('#centerSelection .cs-dot'),
     csSwatch: $('csSwatch'),
     csName: $('csName'),
     csRu: $('csRu'),
@@ -109,9 +107,9 @@
     hint: $('hint'),
     tooltip: $('tooltip'),
     picker: $('picker'),
-    pickerKicker: $('pickerKicker'),
     pickerDate: $('pickerDate'),
     pickerTime: $('pickerTime'),
+    pickerKicker: $('pickerKicker'),
     pickerClose: $('pickerClose'),
     pickerList: $('pickerList'),
     zoomBar: $('zoomBar'),
@@ -120,6 +118,11 @@
     zoomIn: $('zoomIn'),
     embedBackdrop: $('embedBackdrop'),
     authBackdrop: $('authBackdrop'),
+    resetBackdrop: $('resetBackdrop'),
+    resetTitle: $('resetTitle'),
+    resetText: $('resetText'),
+    resetCancelBtn: $('resetCancelBtn'),
+    resetConfirmBtn: $('resetConfirmBtn'),
     embedClose: $('embedClose'),
     embedPreviewImg: $('embedPreviewImg'),
     embedFileName: $('embedFileName'),
@@ -155,12 +158,14 @@
     suppressClick: false,
     hovered: null,
     selected: null,
+    multi: [],
     previewCat: null,
     pickerOpen: false,
     undo: [],
     redo: [],
     modalOpen: false,
     activeModal: null,
+    resetStep: 0,
     embedPreviewUrl: null,
     copyResetTimer: 0,
     lastFocusBeforeModal: null,
@@ -170,7 +175,6 @@
     bgDataUrl: null,
     bgName: '',
     bgPopoverOpen: false,
-    compactHours: false,
     parallax: { tx: 0, ty: 0, cx: 0, cy: 0, raf: 0 }
   };
 
@@ -230,54 +234,8 @@
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   }
 
-  function rowsPerDay() {
-    return state.compactHours ? HOURS : SLOTS;
-  }
-
-  function cellMinutes() {
-    return state.compactHours ? 60 : 30;
-  }
-
-  function cellsPerYear(dayCount = state.dayCount) {
-    return dayCount * rowsPerDay();
-  }
-
-  function cellDurationLabel() {
-    return state.compactHours ? '1 час' : '30 минут';
-  }
-
-  function formatTime(row) {
-    const step = cellMinutes();
-    return `${minutesToHHMM(row * step)}–${minutesToHHMM(row * step + step)}`;
-  }
-
-  function formatHalfTime(baseSlot) {
-    return `${minutesToHHMM(baseSlot * 30)}–${minutesToHHMM(baseSlot * 30 + 30)}`;
-  }
-
-  // Базовые получасовые слоты (0…47), которые объединяет строка отображения.
-  function baseSlotsForRow(row) {
-    return state.compactHours ? [row * 2, row * 2 + 1] : [row];
-  }
-
-  function rowFromBaseSlot(baseSlot) {
-    return state.compactHours ? Math.floor(baseSlot / 2) : baseSlot;
-  }
-
-  function rowCategories(day, row) {
-    const base = day * SLOTS;
-    return baseSlotsForRow(row).map((s) => state.cells[base + s]);
-  }
-
-  function sameRowCategory(cats) {
-    return cats.every((value) => value === cats[0]) ? cats[0] : -1;
-  }
-
-  function describeRowCategories(cats) {
-    if (cats.length === 2 && cats[0] !== cats[1]) {
-      return `${categoryAt(cats[0]).ru} → ${categoryAt(cats[1]).ru}`;
-    }
-    return categoryAt(cats[0]).ru;
+  function formatTime(slot) {
+    return `${minutesToHHMM(slot * 30)}–${minutesToHHMM(slot * 30 + 30)}`;
   }
 
   function formatPercent(value) {
@@ -399,22 +357,6 @@
       return Number.isFinite(value) ? clampYear(value) : CURRENT_YEAR;
     } catch (err) {
       return CURRENT_YEAR;
-    }
-  }
-
-  function readCompactMode() {
-    try {
-      return window.localStorage.getItem(MODE_STORAGE_KEY) === 'hour';
-    } catch (err) {
-      return false;
-    }
-  }
-
-  function saveCompactMode() {
-    try {
-      window.localStorage.setItem(MODE_STORAGE_KEY, state.compactHours ? 'hour' : 'half');
-    } catch (err) {
-      // ignore
     }
   }
 
@@ -649,6 +591,7 @@
     const stored = loadStoredCells(state.year, expected);
     state.cells = stored || demo.cells;
     state.selected = null;
+    state.multi = [];
     state.hovered = null;
     state.previewCat = null;
     hidePickerSilently();
@@ -676,23 +619,22 @@
   // Геометрия круга
   // ---------------------------------------------------------------------------
 
-  function makeGeo(size, days, monthStarts, rows = SLOTS) {
+  function makeGeo(size, days, monthStarts) {
     const cx = size / 2;
     const cy = size / 2;
     const R_OUT = size * 0.402;
     const R_IN = size * 0.238;
     const ringW = R_OUT - R_IN;
-    const compact = rows === HOURS;
-    const rowH = ringW / rows;
+    const rowH = ringW / SLOTS;
     const dayAngle = TAU / days;
     const chordFactor = 2 * Math.sin(dayAngle / 2);
     const gapR = Math.min(0.8, Math.max(0.34, rowH * 0.27));
     const gapT = Math.min(1.2, Math.max(0.42, size * 0.00128));
     const cellH = Math.max(0.3, rowH - gapR);
-    const radius = Math.min(cellH * (compact ? 0.27 : 0.34), size * (compact ? 0.00145 : 0.001));
+    const radius = Math.min(cellH * 0.34, size * 0.001);
 
     const slots = [];
-    for (let s = 0; s < rows; s++) {
+    for (let s = 0; s < SLOTS; s++) {
       const r = R_IN + (s + 0.5) * rowH;
       slots.push({ r, h: cellH, w: Math.max(0.35, r * chordFactor - gapT) });
     }
@@ -705,7 +647,6 @@
       R_IN,
       ringW,
       rowH,
-      rows,
       dayAngle,
       days,
       monthStarts,
@@ -726,22 +667,26 @@
 
   function updateGeometry() {
     if (!state.size) return;
-    state.geo = makeGeo(state.size, state.dayCount, state.monthStarts, rowsPerDay());
+    state.geo = makeGeo(state.size, state.dayCount, state.monthStarts);
   }
 
   function dayRotation(day, geo) {
     return -HALF_PI + (day + 0.5) * geo.dayAngle;
   }
 
-  function roundRectPath(ctx, x, y, w, h, r) {
+  function traceRoundRect(ctx, x, y, w, h, r) {
     const radius = Math.max(0, Math.min(r, w / 2, h / 2));
-    ctx.beginPath();
     ctx.moveTo(x + radius, y);
     ctx.arcTo(x + w, y, x + w, y + h, radius);
     ctx.arcTo(x + w, y + h, x, y + h, radius);
     ctx.arcTo(x, y + h, x, y, radius);
     ctx.arcTo(x, y, x + w, y, radius);
     ctx.closePath();
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    traceRoundRect(ctx, x, y, w, h, r);
   }
 
   function drawSpacedText(ctx, text, x, y, spacing, align = 'center') {
@@ -796,40 +741,19 @@
     ctx.restore();
   }
 
-  function drawCells(ctx, geo, cells, compactHours = state.compactHours) {
+  function drawCells(ctx, geo, cells) {
     const colors = ALL_CELL_COLORS;
     const days = geo.days;
-    const rows = geo.rows;
-    const useCompact = compactHours && rows === HOURS;
     for (let day = 0; day < days; day++) {
       ctx.save();
       ctx.translate(geo.cx, geo.cy);
       ctx.rotate(dayRotation(day, geo));
       const offset = day * SLOTS;
-      for (let row = 0; row < rows; row++) {
-        const sr = geo.slots[row];
-        const x = sr.r - sr.h / 2;
-        const y = -sr.w / 2;
-        const baseIndex = useCompact ? row * 2 : row;
-        const a = cells[offset + baseIndex];
-        const b = useCompact ? cells[offset + baseIndex + 1] : a;
-
-        if (a === b) {
-          ctx.fillStyle = colors[a];
-          roundRectPath(ctx, x, y, sr.h, sr.w, geo.radius);
-          ctx.fill();
-        } else {
-          // Смешанный час: две получасовые ячейки объединены в одну,
-          // внутренняя половина — первая категория, внешняя — вторая.
-          roundRectPath(ctx, x, y, sr.h, sr.w, geo.radius);
-          ctx.save();
-          ctx.clip();
-          ctx.fillStyle = colors[a];
-          ctx.fillRect(x, y, sr.h / 2, sr.w);
-          ctx.fillStyle = colors[b];
-          ctx.fillRect(x + sr.h / 2, y, sr.h / 2, sr.w);
-          ctx.restore();
-        }
+      for (let slot = 0; slot < SLOTS; slot++) {
+        const sr = geo.slots[slot];
+        ctx.fillStyle = colors[cells[offset + slot]];
+        roundRectPath(ctx, sr.r - sr.h / 2, -sr.w / 2, sr.h, sr.w, geo.radius);
+        ctx.fill();
       }
       ctx.restore();
     }
@@ -932,9 +856,10 @@
     ctx.translate(geo.cx, geo.cy);
     ctx.rotate(dayRotation(day, geo));
 
-    ctx.shadowColor = strong ? 'rgba(255, 255, 255, 0.58)' : 'rgba(255, 255, 255, 0.36)';
-    ctx.shadowBlur = strong ? Math.max(8, geo.size * 0.016) : Math.max(4.5, geo.size * 0.009);
-    ctx.fillStyle = preview != null ? CATEGORIES[preview].color : lightenColor(cat.rgb, strong ? 0.24 : 0.34);
+    const noShadow = !!opts.noShadow;
+    ctx.shadowColor = noShadow ? 'transparent' : (strong ? 'rgba(255, 255, 255, 0.58)' : 'rgba(255, 255, 255, 0.36)');
+    ctx.shadowBlur = noShadow ? 0 : (strong ? Math.max(8, geo.size * 0.016) : Math.max(4.5, geo.size * 0.009));
+    ctx.fillStyle = preview != null ? categoryAt(preview).color : lightenColor(cat.rgb, strong ? 0.24 : 0.34);
     roundRectPath(ctx, sr.r - h / 2, -w / 2, h, w, radius);
     ctx.fill();
 
@@ -964,27 +889,72 @@
     ctx.restore();
   }
 
+  function drawSelectionBatch(ctx, geo, indices, preview) {
+    const pad = Math.max(0.65, geo.size * 0.00095);
+    const radius = geo.radius + pad * 0.6;
+    ctx.save();
+    ctx.beginPath();
+    for (const idx of indices) {
+      const day = Math.floor(idx / SLOTS);
+      const slot = idx % SLOTS;
+      const sr = geo.slots[slot];
+      const h = sr.h + pad * 2;
+      const w = sr.w + pad * 2;
+      ctx.save();
+      ctx.translate(geo.cx, geo.cy);
+      ctx.rotate(dayRotation(day, geo));
+      traceRoundRect(ctx, sr.r - h / 2, -w / 2, h, w, radius);
+      ctx.restore();
+    }
+    ctx.fillStyle = preview != null ? categoryAt(preview).color : 'rgba(255, 255, 255, 0.14)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.1, geo.size * 0.0016);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawOverlay() {
     if (!state.geo) return;
     const ctx = overlayCtx;
     const g = state.geo;
-    const sel = state.selected;
+    const indices = selectedIndices();
     const hov = state.hovered;
+    const selectedSet = indices.length ? new Set(indices) : null;
 
     ctx.save();
     ctx.setTransform(state.renderScale, 0, 0, state.renderScale, 0, 0);
     ctx.clearRect(0, 0, g.size, g.size);
 
-    if (sel) drawDayWedge(ctx, g, sel.day, 0.052);
-    if (hov && (!sel || hov.day !== sel.day)) drawDayWedge(ctx, g, hov.day, 0.03);
+    const wedgeDays = new Set();
+    indices.forEach((idx) => wedgeDays.add(Math.floor(idx / SLOTS)));
+    wedgeDays.forEach((day) => drawDayWedge(ctx, g, day, 0.052));
+    if (hov && !wedgeDays.has(hov.day)) drawDayWedge(ctx, g, hov.day, 0.03);
 
-    if (sel) {
-      drawCellHighlight(ctx, g, sel.day, sel.slot, { strong: true, preview: state.previewCat });
+    const anchorIdx = state.selected ? state.selected.day * SLOTS + state.selected.slot : -1;
+    if (indices.length > 80) {
+      drawSelectionBatch(ctx, g, indices, state.previewCat);
+      if (anchorIdx >= 0) {
+        drawCellHighlight(ctx, g, Math.floor(anchorIdx / SLOTS), anchorIdx % SLOTS, { strong: true, preview: state.previewCat });
+      }
+    } else {
+      indices.forEach((idx) => {
+        const day = Math.floor(idx / SLOTS);
+        const slot = idx % SLOTS;
+        drawCellHighlight(ctx, g, day, slot, {
+          strong: true,
+          preview: state.previewCat,
+          noShadow: indices.length > 1 && idx !== anchorIdx
+        });
+      });
     }
-    if (hov && (!sel || hov.day !== sel.day || hov.slot !== sel.slot)) {
-      drawCellHighlight(ctx, g, hov.day, hov.slot, { strong: false, preview: null });
+    if (hov) {
+      const hovIdx = hov.day * SLOTS + hov.slot;
+      if (!selectedSet || !selectedSet.has(hovIdx)) {
+        drawCellHighlight(ctx, g, hov.day, hov.slot, { strong: false, preview: null });
+      }
     }
-    if (sel) drawSelectionBrackets(ctx, g, sel.day);
+    wedgeDays.forEach((day) => drawSelectionBrackets(ctx, g, day));
 
     ctx.restore();
   }
@@ -1410,7 +1380,17 @@
 
   function buildPicker() {
     const checkIcon = buildLegend.checkIcon || '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
-    CATEGORIES.forEach((cat, index) => {
+    const items = CATEGORIES.map((cat, index) => ({
+      cat,
+      index,
+      key: String(index + 1),
+      label: cat.label,
+      ru: cat.ru
+    }));
+    // Дополнительный пункт «не выбрано»: переводит ячейку в серое состояние.
+    items.push({ cat: UNSET_CATEGORY, index: UNSET, key: '0', label: 'UNSET', ru: 'Не выбрано' });
+
+    items.forEach(({ cat, index, key, label, ru }) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'pick';
@@ -1419,11 +1399,11 @@
       btn.style.setProperty('--rgb', cat.rgb);
       btn.innerHTML =
         `<span class="swatch" aria-hidden="true"></span>` +
-        `<span class="pick-name">${cat.label}</span>` +
-        `<span class="pick-ru">${cat.ru}</span>` +
-        `<kbd aria-hidden="true">${index + 1}</kbd>` +
+        `<span class="pick-name">${label}</span>` +
+        `<span class="pick-ru">${ru}</span>` +
+        `<kbd aria-hidden="true">${key}</kbd>` +
         `<span class="pick-check" aria-hidden="true">${checkIcon}</span>`;
-      btn.setAttribute('aria-label', `${cat.label} — ${cat.ru}`);
+      btn.setAttribute('aria-label', `${label} — ${ru}`);
 
       btn.addEventListener('click', () => applyCategory(index));
       btn.addEventListener('pointerenter', () => {
@@ -1474,6 +1454,39 @@
     dom.centerSelection.hidden = !hasSel;
     if (!hasSel) return;
 
+    const indices = selectedIndices();
+    if (indices.length > 1) {
+      dom.csDate.textContent = `Выбрано: ${indices.length} ячеек`;
+      if (dom.csDot) dom.csDot.hidden = true;
+      dom.csTime.hidden = true;
+      dom.csTime.textContent = '';
+      if (state.previewCat != null) {
+        const cat = categoryAt(state.previewCat);
+        dom.csSwatch.style.setProperty('--c', cat.color);
+        dom.csSwatch.style.setProperty('--rgb', cat.rgb);
+        dom.csName.textContent = cat.label;
+        dom.csRu.textContent = cat.ru;
+      } else {
+        const firstVal = state.cells[indices[0]];
+        const uniform = indices.every((idx) => state.cells[idx] === firstVal);
+        if (uniform) {
+          const cat = categoryAt(firstVal);
+          dom.csSwatch.style.setProperty('--c', cat.color);
+          dom.csSwatch.style.setProperty('--rgb', cat.rgb);
+          dom.csName.textContent = cat.label;
+          dom.csRu.textContent = cat.ru;
+        } else {
+          dom.csSwatch.style.setProperty('--c', 'linear-gradient(135deg, #5c78ff, #aa69ff)');
+          dom.csSwatch.style.setProperty('--rgb', '140, 150, 175');
+          dom.csName.textContent = 'РАЗНЫЕ';
+          dom.csRu.textContent = 'Разные категории';
+        }
+      }
+      return;
+    }
+
+    if (dom.csDot) dom.csDot.hidden = false;
+    dom.csTime.hidden = false;
     const idx = sel.day * SLOTS + sel.slot;
     const actual = state.cells[idx];
     const shown = state.previewCat != null ? state.previewCat : actual;
@@ -1487,7 +1500,11 @@
   }
 
   function updateLegendHeader() {
-    if (state.selected) {
+    const count = selectedIndices().length;
+    if (count > 1) {
+      dom.legendTitle.textContent = 'Выберите категорию';
+      dom.legendSub.textContent = `для ${count} выбранных ячеек`;
+    } else if (state.selected) {
       dom.legendTitle.textContent = 'Выберите категорию';
       dom.legendSub.textContent = `для ${formatShortDate(state.selected.day)} · ${formatTime(state.selected.slot)}`;
     } else {
@@ -1501,7 +1518,8 @@
     if (state.selected) {
       dom.hint.innerHTML =
         `<kbd class="h-kbd">1</kbd><span>–</span><kbd class="h-kbd">9</kbd><span class="h-accent">выбрать категорию</span>` +
-        `<span class="h-sep">·</span><span>стрелки — двигать выбор</span>` +
+        `<span class="h-sep">·</span><kbd class="h-kbd">0</kbd><span>не выбрано</span>` +
+        `<span class="h-sep">·</span><span>Shift+клик / ПКМ — несколько ячеек</span>` +
         `<span class="h-sep">·</span><kbd class="h-kbd">Esc</kbd><span>снять выделение</span>` +
         (zoomed ? `<span class="h-sep">·</span><span>колесо — масштаб</span>` : '');
     } else if (zoomed) {
@@ -1513,6 +1531,7 @@
       dom.hint.innerHTML =
         `<span>Наведите на ячейку, чтобы увидеть момент времени</span>` +
         `<span class="h-sep">·</span><span class="h-accent">клик — редактировать</span>` +
+        `<span class="h-sep">·</span><span>Shift+клик или ПКМ — несколько ячеек</span>` +
         `<span class="h-sep">·</span><span>колесо — масштаб</span>`;
     }
   }
@@ -1524,7 +1543,13 @@
     state.stats = computeStats();
     updateLegendStats();
 
-    const activeCat = hasSel ? state.cells[state.selected.day * SLOTS + state.selected.slot] : -1;
+    let activeCat = -1;
+    if (hasSel) {
+      const indices = selectedIndices();
+      const firstVal = state.cells[indices[0]];
+      activeCat = indices.every((idx) => state.cells[idx] === firstVal) ? firstVal : -1;
+    }
+
     legendButtons.forEach((btn, index) => {
       btn.classList.toggle('is-active', index === activeCat);
       if (hasSel) btn.setAttribute('aria-pressed', index === activeCat ? 'true' : 'false');
@@ -1537,8 +1562,18 @@
     });
 
     if (hasSel) {
-      dom.pickerDate.textContent = formatFullDate(state.selected.day);
-      dom.pickerTime.textContent = formatTime(state.selected.slot);
+      const count = selectedIndices().length;
+      if (count > 1) {
+        dom.pickerKicker.textContent = 'Куда отнести выбранные ячейки?';
+        dom.pickerDate.textContent = `Выбрано: ${count} ячеек`;
+        dom.pickerTime.textContent = '';
+        dom.pickerTime.hidden = true;
+      } else {
+        dom.pickerKicker.textContent = 'Куда отнести эти 30 минут?';
+        dom.pickerDate.textContent = formatFullDate(state.selected.day);
+        dom.pickerTime.textContent = formatTime(state.selected.slot);
+        dom.pickerTime.hidden = false;
+      }
     }
 
     updateCenter();
@@ -1641,10 +1676,33 @@
     return state.selected ? state.selected.day * SLOTS + state.selected.slot : -1;
   }
 
+  // Индексы всех выбранных ячеек: для одиночного выбора — одна ячейка,
+  // для множественного — массив state.multi (включая опорную).
+  function selectedIndices() {
+    if (!state.selected) return [];
+    if (state.multi.length) return state.multi;
+    return [state.selected.day * SLOTS + state.selected.slot];
+  }
+
+  function isIndexSelected(idx) {
+    if (!state.selected) return false;
+    if (state.multi.length) return state.multi.indexOf(idx) !== -1;
+    return state.selected.day * SLOTS + state.selected.slot === idx;
+  }
+
+  function describeSelection() {
+    const count = selectedIndices().length;
+    if (count > 1) return `Выбрано ячеек: ${count}.`;
+    return `Выбрано: ${formatFullDate(state.selected.day)}, ${formatTime(state.selected.slot)}. ` +
+      `Сейчас: ${categoryAt(state.cells[state.selected.day * SLOTS + state.selected.slot]).ru}. ` +
+      `Нажмите 1–9 или выберите категорию в списке.`;
+  }
+
   function selectCell(day, slot, opts = {}) {
     const normalizedDay = ((day % state.dayCount) + state.dayCount) % state.dayCount;
     const normalizedSlot = clamp(slot, 0, SLOTS - 1);
     state.selected = { day: normalizedDay, slot: normalizedSlot };
+    state.multi = [];
     state.previewCat = null;
     state.hovered = null;
     state.pointer.x = 0;
@@ -1659,16 +1717,61 @@
       closePicker();
     }
     syncUI();
-    announce(
-      `Выбрано: ${formatFullDate(normalizedDay)}, ${formatTime(normalizedSlot)}. ` +
-      `Сейчас: ${categoryAt(state.cells[normalizedDay * SLOTS + normalizedSlot]).ru}. ` +
-      `Нажмите 1–9 или выберите категорию в списке.`
-    );
+    announce(describeSelection());
+  }
+
+  // Shift+клик: диапазон ячеек от опорной (state.selected) до кликнутой.
+  function extendSelectionTo(day, slot) {
+    const targetIdx = day * SLOTS + slot;
+    if (!state.selected) {
+      selectCell(day, slot, { openPicker: false });
+      return;
+    }
+    const anchorIdx = state.selected.day * SLOTS + state.selected.slot;
+    const from = Math.min(anchorIdx, targetIdx);
+    const to = Math.max(anchorIdx, targetIdx);
+    const indices = [];
+    for (let i = from; i <= to; i++) indices.push(i);
+    state.multi = indices.length > 1 ? indices : [];
+    state.previewCat = null;
+    state.hovered = null;
+    hidePickerSilently();
+    hideTooltip();
+    refreshCursor();
+    drawOverlay();
+    syncUI();
+    announce(describeSelection());
+  }
+
+  // Правая кнопка мыши: добавить ячейку к выбранным или убрать её из выбора.
+  function toggleCellSelection(day, slot) {
+    const idx = day * SLOTS + slot;
+    const current = selectedIndices();
+    const exists = current.indexOf(idx) !== -1;
+    const next = exists ? current.filter((i) => i !== idx) : current.concat([idx]);
+    if (!next.length) {
+      clearSelection();
+      return;
+    }
+    let anchorIdx = state.selected ? state.selected.day * SLOTS + state.selected.slot : next[0];
+    if (next.indexOf(anchorIdx) === -1) anchorIdx = next[0];
+    next.sort((a, b) => a - b);
+    state.selected = { day: Math.floor(anchorIdx / SLOTS), slot: anchorIdx % SLOTS };
+    state.multi = next.length > 1 ? next : [];
+    state.previewCat = null;
+    state.hovered = null;
+    hidePickerSilently();
+    hideTooltip();
+    refreshCursor();
+    drawOverlay();
+    syncUI();
+    announce(describeSelection());
   }
 
   function clearSelection() {
     if (!state.selected && !state.pickerOpen) return;
     state.selected = null;
+    state.multi = [];
     hidePickerSilently();
     drawOverlay();
     syncUI();
@@ -1686,10 +1789,15 @@
       showToast('Сначала нажмите на ячейку в круге, затем выберите категорию');
       return;
     }
-    const sel = state.selected;
-    const idx = sel.day * SLOTS + sel.slot;
-    const from = state.cells[idx];
-    if (from === catIndex) {
+    const indices = selectedIndices();
+    const items = [];
+    for (const idx of indices) {
+      const from = state.cells[idx];
+      if (from !== catIndex) {
+        items.push({ day: Math.floor(idx / SLOTS), slot: idx % SLOTS, from, to: catIndex });
+      }
+    }
+    if (!items.length) {
       state.previewCat = null;
       closePicker();
       drawOverlay();
@@ -1697,8 +1805,8 @@
       return;
     }
 
-    pushUndo({ year: state.year, day: sel.day, slot: sel.slot, from, to: catIndex });
-    state.cells[idx] = catIndex;
+    pushUndo({ year: state.year, items });
+    for (const item of items) state.cells[item.day * SLOTS + item.slot] = catIndex;
     state.previewCat = null;
     saveCurrentYear();
     closePicker();
@@ -1713,9 +1821,21 @@
       );
     }
 
-    const cat = CATEGORIES[catIndex];
-    showToast(`${formatShortDate(sel.day)} · ${formatTime(sel.slot)} → ${cat.ru}`, 1700);
-    announce(`${formatFullDate(sel.day)}, ${formatTime(sel.slot)} — теперь ${cat.label}, ${cat.ru}.`);
+    const cat = categoryAt(catIndex);
+    const ru = catIndex === UNSET ? 'не выбрано' : cat.ru;
+    if (items.length === 1) {
+      const item = items[0];
+      if (catIndex === UNSET) {
+        showToast(`${formatShortDate(item.day)} · ${formatTime(item.slot)} → не выбрано`, 1700);
+        announce(`${formatFullDate(item.day)}, ${formatTime(item.slot)} — теперь не выбрано.`);
+      } else {
+        showToast(`${formatShortDate(item.day)} · ${formatTime(item.slot)} → ${cat.ru}`, 1700);
+        announce(`${formatFullDate(item.day)}, ${formatTime(item.slot)} — теперь ${cat.label}, ${cat.ru}.`);
+      }
+    } else {
+      showToast(`Выбрано ячеек: ${items.length} → ${ru}`, 1800);
+      announce(`Изменено ячеек: ${items.length} — теперь ${ru}.`);
+    }
   }
 
   function restoreHistory(action, direction, sourceKey) {
@@ -1735,6 +1855,7 @@
         ? action.before.slice()
         : new Uint8Array(action.before.length).fill(UNSET);
       state.selected = null;
+      state.multi = [];
       resetZoom(false);
       saveCurrentYear();
       drawBase();
@@ -1744,16 +1865,31 @@
       return;
     }
 
-    const targetValue = direction === 'undo' ? action.from : action.to;
-    state.cells[action.day * SLOTS + action.slot] = targetValue;
-    state.selected = { day: action.day, slot: action.slot };
+    const items = action.items || [];
+    const restored = [];
+    for (const item of items) {
+      const idx = item.day * SLOTS + item.slot;
+      state.cells[idx] = direction === 'undo' ? item.from : item.to;
+      restored.push(idx);
+    }
+    if (items.length) {
+      const first = items[0];
+      state.selected = { day: first.day, slot: first.slot };
+      state.multi = restored.length > 1 ? restored.slice().sort((a, b) => a - b) : [];
+    }
     saveCurrentYear();
     drawBase();
     drawOverlay();
     syncUI();
 
-    const cat = categoryAt(targetValue);
-    announce(`${formatFullDate(action.day)}, ${formatTime(action.slot)} — ${cat.label}, ${cat.ru}.`);
+    if (items.length === 1) {
+      const item = items[0];
+      const targetValue = direction === 'undo' ? item.from : item.to;
+      const cat = categoryAt(targetValue);
+      announce(`${formatFullDate(item.day)}, ${formatTime(item.slot)} — ${cat.label}, ${cat.ru}.`);
+    } else if (items.length > 1) {
+      announce(`Изменено ячеек: ${items.length}.`);
+    }
   }
 
   function undo() {
@@ -1778,6 +1914,7 @@
     pushUndo({ type: 'reset', year: state.year, before });
     state.cells = new Uint8Array(before.length).fill(UNSET);
     state.selected = null;
+    state.multi = [];
     state.hovered = null;
     state.previewCat = null;
     hidePickerSilently();
@@ -1802,6 +1939,7 @@
     if (nextDay === state.selected.day && nextSlot === state.selected.slot) return;
 
     state.selected = { day: nextDay, slot: nextSlot };
+    state.multi = [];
     state.previewCat = null;
     state.hovered = null;
     hideTooltip();
@@ -1844,12 +1982,73 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Модальное окно: встраивание в GitHub
+  // Модальные окна
   // ---------------------------------------------------------------------------
+
+  const RESET_STEPS = [
+    {
+      title: 'Сбросить весь год?',
+      text: 'Все ячейки выбранного года станут серыми: категории и проценты обнулятся.',
+      confirm: 'Продолжить'
+    },
+    {
+      title: 'Вы уверены?',
+      text: 'Сброс затронет весь год целиком. Вернуть данные можно будет только кнопкой отмены или Ctrl+Z до перезагрузки страницы.',
+      confirm: 'Всё равно продолжить'
+    },
+    {
+      title: 'Ты точно точно точно уверен???',
+      text: 'Это последний шаг — после подтверждения год станет пустым.',
+      confirm: 'Да, сбросить',
+      danger: true
+    }
+  ];
+
+  function showResetStep(stepIndex) {
+    const step = RESET_STEPS[stepIndex];
+    state.resetStep = stepIndex;
+    dom.resetTitle.textContent = step.title;
+    dom.resetText.textContent = step.text;
+    dom.resetConfirmBtn.textContent = step.confirm;
+    dom.resetConfirmBtn.classList.toggle('btn--primary', !step.danger);
+    dom.resetConfirmBtn.classList.toggle('btn--danger', !!step.danger);
+  }
+
+  function requestReset() {
+    const allGray = state.cells.every((value) => value === UNSET);
+    if (allGray) {
+      showToast('Все ячейки уже серые');
+      return;
+    }
+    if (state.modalOpen) return;
+    state.modalOpen = true;
+    state.activeModal = 'reset';
+    state.lastFocusBeforeModal = document.activeElement;
+    hideTooltip();
+    showResetStep(0);
+    dom.resetBackdrop.hidden = false;
+    window.requestAnimationFrame(() => {
+      const dialog = activeDialog();
+      if (dialog) dialog.focus({ preventScroll: true });
+    });
+  }
+
+  function advanceReset() {
+    if (state.activeModal !== 'reset') return;
+    const next = state.resetStep + 1;
+    if (next < RESET_STEPS.length) {
+      showResetStep(next);
+      dom.resetCancelBtn.focus({ preventScroll: true });
+      return;
+    }
+    closeModal();
+    clearYear();
+  }
 
   function activeDialog() {
     if (state.activeModal === 'embed' && !dom.embedBackdrop.hidden) return dom.embedBackdrop.querySelector('.modal');
     if (state.activeModal === 'auth' && !dom.authBackdrop.hidden) return dom.authBackdrop.querySelector('.modal');
+    if (state.activeModal === 'reset' && !dom.resetBackdrop.hidden) return dom.resetBackdrop.querySelector('.modal');
     return null;
   }
 
@@ -1925,8 +2124,10 @@
     if (!state.modalOpen) return;
     state.modalOpen = false;
     state.activeModal = null;
+    state.resetStep = 0;
     dom.embedBackdrop.hidden = true;
     dom.authBackdrop.hidden = true;
+    dom.resetBackdrop.hidden = true;
     clearEmbedPreview();
     resetCopyButton();
     if (restoreFocus && state.lastFocusBeforeModal && document.contains(state.lastFocusBeforeModal)) {
@@ -2317,7 +2518,11 @@
       if (state.modalOpen) return;
       const hit = eventToCell(event.clientX, event.clientY);
       if (!hit) {
-        clearSelection();
+        if (!event.shiftKey) clearSelection();
+        return;
+      }
+      if (event.shiftKey) {
+        extendSelectionTo(hit.day, hit.slot);
         return;
       }
       selectCell(hit.day, hit.slot, {
@@ -2326,7 +2531,12 @@
       });
     });
 
-    dom.chartWrap.addEventListener('contextmenu', (event) => event.preventDefault());
+    dom.chartWrap.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      if (state.modalOpen) return;
+      const hit = eventToCell(event.clientX, event.clientY);
+      if (hit) toggleCellSelection(hit.day, hit.slot);
+    });
 
     // Закрытие поповеров кликом вне них (pointerdown раньше click).
     document.addEventListener('pointerdown', (event) => {
@@ -2354,7 +2564,7 @@
     dom.redoBtn.addEventListener('click', redo);
     dom.exportBtn.addEventListener('click', exportPNG);
     dom.embedBtn.addEventListener('click', openEmbedModal);
-    dom.resetBtn.addEventListener('click', clearYear);
+    dom.resetBtn.addEventListener('click', requestReset);
 
     dom.bgBtn.addEventListener('click', () => {
       if (state.bgDataUrl) {
@@ -2382,6 +2592,13 @@
     dom.zoomIn.addEventListener('click', () => zoomByFactor(1.3));
     dom.zoomOut.addEventListener('click', () => zoomByFactor(1 / 1.3));
     dom.zoomReset.addEventListener('click', resetZoomFromControl);
+
+    // Модальное окно сброса года: три последовательных подтверждения.
+    dom.resetCancelBtn.addEventListener('click', () => closeModal());
+    dom.resetConfirmBtn.addEventListener('click', advanceReset);
+    dom.resetBackdrop.addEventListener('pointerdown', (event) => {
+      if (event.target === dom.resetBackdrop) closeModal();
+    });
 
     // Модальное окно встраивания в GitHub.
     dom.embedClose.addEventListener('click', () => closeModal());
@@ -2457,11 +2674,22 @@
       }
       if (key === '0') {
         event.preventDefault();
-        if (state.zoom > 1.001) resetZoomFromControl();
+        if (state.selected) {
+          applyCategory(UNSET);
+        } else if (state.zoom > 1.001) {
+          resetZoomFromControl();
+        }
         return;
       }
 
       if (!state.selected) return;
+
+      if (key === 'Enter' || key === ' ') {
+        event.preventDefault();
+        if (state.pickerOpen) closePicker();
+        else openPicker();
+        return;
+      }
 
       if (/^[1-9]$/.test(key)) {
         event.preventDefault();

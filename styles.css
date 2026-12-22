@@ -348,26 +348,6 @@ kbd {
   stroke: none;
 }
 
-.tool-btn--hour {
-  min-width: 30px;
-  padding: 0 8px;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.tool-btn--hour[aria-pressed="true"] {
-  background: #eef0f3;
-  color: #0b0c0f;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-}
-
-.tool-btn--hour[aria-pressed="true"]:hover {
-  background: #fff;
-  color: #0b0c0f;
-}
-
 .tool-btn--bg {
   position: relative;
 }
@@ -1501,6 +1481,47 @@ kbd {
 
 .btn--primary:hover {
   background: #fff;
+}
+
+.btn--danger {
+  background: #e84a22;
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(232, 74, 34, 0.32);
+}
+
+.btn--danger:hover {
+  background: #f25a33;
+}
+
+/* --------------------------------------------------------------------------
+   Confirmation modal (reset flow)
+   -------------------------------------------------------------------------- */
+
+.modal--confirm {
+  width: min(420px, 100%);
+}
+
+.modal--confirm h2 {
+  margin-bottom: 10px;
+  padding-right: 8px;
+}
+
+.confirm-text {
+  margin: 0 0 20px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.confirm-actions .btn {
+  min-width: 112px;
 }
 
 /* --------------------------------------------------------------------------
