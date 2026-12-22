@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#050607">
+  <meta name="description" content="My Year in Data — интерактивный календарь года в виде круговой карты из 17 520 получасовых ячеек. Наведите на ячейку и измените категорию времени.">
+  <title>My Year in Data — мой год в данных</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="custom-bg" id="customBg" aria-hidden="true">
+    <div class="custom-bg__image" id="customBgImage"></div>
+    <div class="custom-bg__veil"></div>
+  </div>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <a class="brand" href="#" id="brandLink" aria-label="My Year in Data — к текущему году">
+        <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/>
+          <circle cx="14" cy="4" r="1.8" fill="#e84a22"/>
+          <circle cx="20.43" cy="6.11" r="1.8" fill="#f3922f"/>
+          <circle cx="23.47" cy="11.89" r="1.8" fill="#d9df25"/>
+          <circle cx="21.71" cy="18.15" r="1.8" fill="#27a637"/>
+          <circle cx="16.33" cy="21.52" r="1.8" fill="#8a16b5"/>
+          <circle cx="11.67" cy="21.52" r="1.8" fill="#e0a3e2"/>
+          <circle cx="6.29" cy="18.15" r="1.8" fill="#8fd0e8"/>
+          <circle cx="4.53" cy="11.89" r="1.8" fill="#2e73dc"/>
+          <circle cx="7.57" cy="6.11" r="1.8" fill="#15439c"/>
+          <circle cx="14" cy="14" r="1.4" fill="rgba(255,255,255,.42)"/>
+        </svg>
+        <span class="brand-copy">
+          <span class="brand-kicker">Мой год в данных</span>
+          <span class="brand-name">My Year in Data</span>
+        </span>
+      </a>
+
+      <div class="toolbar" role="toolbar" aria-label="Управление календарём">
+        <div class="year-switch" role="group" aria-label="Год">
+          <button class="icon-btn" id="prevYear" type="button" aria-label="Предыдущий год" title="Предыдущий год">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <span class="year-label" id="yearLabel" aria-live="polite">2026</span>
+          <button class="icon-btn" id="nextYear" type="button" aria-label="Следующий год" title="Следующий год">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <div class="tool-group" role="group" aria-label="История изменений">
+          <button class="icon-btn" id="undoBtn" type="button" aria-label="Отменить изменение" title="Отменить (Ctrl+Z)" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+          </button>
+          <button class="icon-btn" id="redoBtn" type="button" aria-label="Повторить изменение" title="Повторить (Ctrl+Shift+Z)" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+          </button>
+        </div>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <button class="tool-btn" id="exportBtn" type="button" title="Скачать круг в PNG (Ctrl+S)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          <span class="btn-text">PNG</span>
+        </button>
+        <button class="tool-btn tool-btn--embed" id="embedBtn" type="button" title="Встроить открытку в GitHub-профиль" aria-label="Встроить в GitHub-профиль">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+          <span class="btn-text">GitHub</span>
+        </button>
+        <button class="tool-btn tool-btn--bg" id="bgBtn" type="button" aria-label="Добавить свой фоновый рисунок" aria-pressed="false" aria-haspopup="dialog" title="Свой фон: изображение на весь экран">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17.2 5-5a2 2 0 0 1 2.8 0l8.2 8"/></svg>
+          <span class="btn-text">Фон</span>
+        </button>
+        <button class="tool-btn tool-btn--reset" id="resetBtn" type="button" title="Сделать все ячейки серыми (Ctrl+Z — вернуть)" aria-label="Сбросить: сделать все ячейки серыми">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span class="btn-text">Сбросить</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <section class="viz" aria-label="Круговая карта года">
+        <div class="chart-wrap" id="chartWrap" role="img" aria-label="Круговая карта года: 365 дней по кругу, 48 получасовых ячеек в каждом дне. Нажмите на ячейку, чтобы выбрать её и изменить категорию.">
+          <div class="chart-backdrop" aria-hidden="true"></div>
+          <canvas class="chart-canvas chart-canvas--base" id="baseCanvas" aria-hidden="true"></canvas>
+          <canvas class="chart-canvas chart-canvas--overlay" id="overlayCanvas" aria-hidden="true"></canvas>
+          <div class="center" id="center" aria-hidden="true">
+            <h1 class="title">My Year in Data</h1>
+            <p class="center-meta" id="centerMeta">2026 · 365 дней · 17 520 ячеек</p>
+            <p class="center-note" id="centerNote">одна ячейка = 30 минут</p>
+            <div class="center-selection" id="centerSelection" hidden>
+              <div class="cs-when">
+                <span id="csDate">14 марта, суббота</span>
+                <span class="cs-dot">·</span>
+                <span class="cs-time" id="csTime">09:00–09:30</span>
+              </div>
+              <div class="cs-cat">
+                <span class="cs-swatch" id="csSwatch"></span>
+                <span class="cs-name" id="csName">WORK</span>
+                <span class="cs-ru" id="csRu">Работа</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="legend" id="legend" aria-label="Категории времени">
+        <div class="legend-head">
+          <span class="legend-title" id="legendTitle">Категории</span>
+          <span class="legend-sub" id="legendSub">9 сфер жизни · 30 минут</span>
+        </div>
+        <div class="legend-list" id="legendList" role="group" aria-label="Категории для выбранной ячейки"></div>
+      </aside>
+
+      <div class="hint" id="hint" aria-hidden="true"></div>
+
+      <div class="zoom-bar" id="zoomBar" role="group" aria-label="Масштаб круга">
+        <button class="zoom-btn" id="zoomOut" type="button" aria-label="Уменьшить масштаб" title="Уменьшить (−)">−</button>
+        <button class="zoom-value" id="zoomReset" type="button" aria-label="Сбросить масштаб" title="Сбросить масштаб (0)">100%</button>
+        <button class="zoom-btn" id="zoomIn" type="button" aria-label="Увеличить масштаб" title="Увеличить (+)">+</button>
+      </div>
+    </main>
+  </div>
+
+  <div class="tooltip" id="tooltip" role="status" aria-hidden="true"></div>
+
+  <div class="picker" id="picker" role="dialog" aria-label="Выбор категории" tabindex="-1" hidden>
+    <div class="picker-head">
+      <div>
+        <div class="picker-kicker">Куда отнести эти 30 минут?</div>
+        <div class="picker-when">
+          <span id="pickerDate">14 марта, суббота</span>
+          <span class="picker-time" id="pickerTime">09:00–09:30</span>
+        </div>
+      </div>
+      <button class="picker-close" id="pickerClose" type="button" aria-label="Закрыть выбор категории" title="Закрыть (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="picker-rule" aria-hidden="true"></div>
+    <div class="picker-list" id="pickerList"></div>
+  </div>
+
+  <div class="modal-backdrop" id="embedBackdrop" hidden>
+    <div class="modal modal--embed" role="dialog" aria-modal="true" aria-labelledby="embedTitle" aria-describedby="embedLead" tabindex="-1">
+      <button class="embed-close" id="embedClose" type="button" aria-label="Закрыть окно" title="Закрыть (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <h2 id="embedTitle">Встроить в GitHub-профиль</h2>
+      <div class="embed-hero">
+        <div class="embed-preview" id="embedPreview">
+          <img id="embedPreviewImg" alt="Превью SVG-открытки для GitHub-профиля">
+        </div>
+        <p class="embed-lead" id="embedLead">В README профиля GitHub не запускает JavaScript и вырезает iframe — поэтому редактировать круг прямо в профиле невозможно. Рабочий вариант: SVG-открытка в профиле, клик по которой сразу открывает интерактивную версию на GitHub Pages.</p>
+      </div>
+      <ol class="embed-steps">
+        <li>
+          <span class="step-n" aria-hidden="true">1</span>
+          <div><strong>Скачайте SVG</strong> и положите файл <code id="embedFileName">my-year-in-data-2026.svg</code> в корень репозитория профиля.</div>
+        </li>
+        <li>
+          <span class="step-n" aria-hidden="true">2</span>
+          <div><strong>Опубликуйте приложение</strong> на GitHub Pages (готовый workflow лежит в <code>.github/workflows/pages.yml</code>) и подставьте свою ссылку вместо <code>USERNAME</code>.</div>
+        </li>
+        <li>
+          <span class="step-n" aria-hidden="true">3</span>
+          <div><strong>Вставьте код в README.md</strong> профиля — репозитория с именем вашего GitHub-аккаунта.</div>
+        </li>
+      </ol>
+      <div class="embed-snippet">
+        <div class="snippet-head">
+          <span>README.md</span>
+          <button class="snippet-copy" id="copySnippetBtn" type="button">Копировать</button>
+        </div>
+        <pre><code id="embedSnippet"></code></pre>
+      </div>
+      <div class="embed-actions">
+        <button class="btn btn--ghost" id="embedPngBtn" type="button">Скачать PNG</button>
+        <button class="btn btn--primary" id="embedSvgBtn" type="button">Скачать SVG</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="bgFileInput" accept="image/*" hidden>
+
+  <div class="bg-popover" id="bgPopover" role="dialog" aria-label="Свой фон" tabindex="-1" hidden>
+    <div class="bg-popover__preview">
+      <img id="bgPreviewImg" alt="Текущий фоновый рисунок">
+    </div>
+    <div class="bg-popover__copy">
+      <div class="bg-popover__title">Свой фон</div>
+      <div class="bg-popover__hint">Картинка заполняет весь экран. Файл хранится только в вашем браузере.</div>
+    </div>
+    <div class="bg-popover__actions">
+      <button class="bg-action bg-action--primary" id="bgReplaceBtn" type="button">Заменить</button>
+      <button class="bg-action" id="bgRemoveBtn" type="button">Убрать фон</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="srLive" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">Для работы интерактивного календаря нужен JavaScript.</div>
+  </noscript>
+
+  <script src="demo-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
