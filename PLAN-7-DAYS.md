@@ -36,7 +36,7 @@
 
 ## День 5 — запуски
 
-- [ ] Habr (техническая статья), VC.ru (история), Pikabu
+- [ ] Habr — черновик готов (`articles/habr.md`), нужно вычитать и опубликовать; затем VC.ru (история), Pikabu
 - [ ] Reddit, Product Hunt, Hacker News
 - [ ] Обновить README и topics на GitHub
 
