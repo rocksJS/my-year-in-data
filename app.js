@@ -1,5 +1,5 @@
 /*
- * My Year in Data — интерактивная круговая карта года.
+ * Yearmetry (ранее My Year in Data) — интерактивная круговая карта года.
  *
  * Каждая ячейка = 30 минут. Дни идут по часовой стрелке с 1 января (12 часов),
  * внутри дня время растёт от центра (00:00) к внешнему краю (24:00).
@@ -36,6 +36,26 @@
   const SLOTS = 48;
   const TAU = Math.PI * 2;
   const HALF_PI = Math.PI / 2;
+
+  const BRAND_NAME = 'Yearmetry';
+  const CANONICAL_URL = (() => {
+    const link = document.querySelector('link[rel="canonical"]');
+    try {
+      return new URL((link && link.href) || 'https://yearmetry.online/', window.location.href).href;
+    } catch (err) {
+      return 'https://yearmetry.online/';
+    }
+  })();
+  const SITE_HOST = (() => {
+    try {
+      return new URL(CANONICAL_URL).host;
+    } catch (err) {
+      return 'yearmetry.online';
+    }
+  })();
+
+  // Ключи localStorage не переименовываем при смене бренда — иначе у пользователей
+  // пропадут сохранённые годы, выбранный год и фоновый рисунок.
   const STORAGE_PREFIX = 'my-year-in-data:v1:';
   const LAST_YEAR_KEY = 'my-year-in-data:last-year';
   const BG_STORAGE_KEY = 'my-year-in-data:background';
@@ -130,6 +150,8 @@
     copySnippetBtn: $('copySnippetBtn'),
     embedSvgBtn: $('embedSvgBtn'),
     embedPngBtn: $('embedPngBtn'),
+    shareBtn: $('shareBtn'),
+    sharePopover: $('sharePopover'),
     toast: $('toast'),
     srLive: $('srLive')
   };
@@ -177,6 +199,7 @@
     bgDataUrl: null,
     bgName: '',
     bgPopoverOpen: false,
+    sharePopoverOpen: false,
     parallax: { tx: 0, ty: 0, cx: 0, cy: 0, raf: 0 }
   };
 
@@ -478,6 +501,7 @@
 
   function openBgPopover() {
     if (!state.bgDataUrl) return;
+    closeSharePopover(false);
     dom.bgPopover.hidden = false;
     state.bgPopoverOpen = true;
     positionBgPopover();
@@ -488,6 +512,44 @@
     if (!state.bgPopoverOpen) return;
     state.bgPopoverOpen = false;
     dom.bgPopover.hidden = true;
+  }
+
+  function closeSharePopover(restoreFocus) {
+    if (!state.sharePopoverOpen) return;
+    state.sharePopoverOpen = false;
+    dom.sharePopover.hidden = true;
+    dom.shareBtn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) dom.shareBtn.focus({ preventScroll: true });
+  }
+
+  function toggleSharePopover() {
+    if (state.sharePopoverOpen) {
+      closeSharePopover(false);
+    } else {
+      closeBgPopover();
+      openSharePopover();
+    }
+  }
+
+  async function copyShareLink() {
+    const url = buildShareUrl('copy_link');
+    let copied = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch (err) {
+      copied = false;
+    }
+    if (!copied) copied = fallbackCopyText(url);
+    if (!copied) {
+      showToast('Не удалось скопировать ссылку');
+      return;
+    }
+    trackEvent('share_click', { method: 'copy_link', year: state.year });
+    closeSharePopover(true);
+    showToast('Ссылка скопирована');
   }
 
   function openBackgroundFilePicker() {
@@ -2228,6 +2290,7 @@
       return;
     }
     if (state.modalOpen) return;
+    closeSharePopover(false);
     state.modalOpen = true;
     state.activeModal = 'reset';
     state.lastFocusBeforeModal = document.activeElement;
@@ -2261,12 +2324,14 @@
 
   function openAuthModal() {
     if (state.modalOpen) return;
+    closeSharePopover(false);
     state.modalOpen = true;
     state.activeModal = 'auth';
     state.lastFocusBeforeModal = document.activeElement;
     hideTooltip();
     dom.authBackdrop.hidden = false;
     document.dispatchEvent(new CustomEvent('myid:auth-modal-open'));
+    trackEvent('auth_open');
     window.requestAnimationFrame(() => {
       const dialog = activeDialog();
       if (dialog) dialog.focus({ preventScroll: true });
@@ -2300,27 +2365,28 @@
   }
 
   function buildEmbedSnippet(year, fileName) {
-    const siteUrl = window.location.origin + window.location.pathname;
     return [
-      `<a href="${siteUrl}">`,
-      `  <img src="${fileName}" alt="My Year in Data — ${year}" width="100%">`,
+      `<a href="${CANONICAL_URL}">`,
+      `  <img src="${fileName}" alt="${BRAND_NAME} — ${year}" width="100%">`,
       '</a>'
     ].join('\n');
   }
 
   function openEmbedModal() {
     if (state.modalOpen) return;
+    closeSharePopover(false);
     state.modalOpen = true;
     state.activeModal = 'embed';
     state.lastFocusBeforeModal = document.activeElement;
     hideTooltip();
 
-    const fileName = `my-year-in-data-${state.year}.svg`;
+    const fileName = `yearmetry-${state.year}.svg`;
     dom.embedFileName.textContent = fileName;
     dom.embedSnippet.textContent = buildEmbedSnippet(state.year, fileName);
     resetCopyButton();
     prepareEmbedPreview();
     dom.embedBackdrop.hidden = false;
+    trackEvent('embed_open', { year: state.year });
     window.requestAnimationFrame(() => {
       const dialog = activeDialog();
       if (dialog) dialog.focus({ preventScroll: true });
@@ -2422,7 +2488,81 @@
     state.copyResetTimer = window.setTimeout(() => {
       dom.copySnippetBtn.textContent = 'Копировать';
     }, 1800);
+    trackEvent('embed_copy', { year: state.year });
     showToast('Код для README скопирован');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Поделиться
+  // ---------------------------------------------------------------------------
+
+  function trackEvent(name, params) {
+    try {
+      if (window.MyYearAnalytics && typeof window.MyYearAnalytics.track === 'function') {
+        window.MyYearAnalytics.track(name, params);
+      }
+    } catch (err) {
+      // Аналитика не должна ломать интерфейс.
+    }
+  }
+
+  function buildShareUrl(source) {
+    try {
+      const url = new URL(CANONICAL_URL);
+      url.searchParams.set('utm_source', source);
+      url.searchParams.set('utm_medium', 'social');
+      url.searchParams.set('utm_campaign', 'share_button');
+      url.searchParams.set('utm_content', `year_${state.year}`);
+      return url.toString();
+    } catch (err) {
+      return CANONICAL_URL;
+    }
+  }
+
+  function shareText() {
+    const cells = (state.dayCount * SLOTS).toLocaleString('ru-RU');
+    return `Мой ${state.year} год в ${cells} клетках — ${BRAND_NAME}`;
+  }
+
+  function shareIntent(network) {
+    const text = encodeURIComponent(shareText());
+    if (network === 'telegram') {
+      return `https://t.me/share/url?url=${encodeURIComponent(buildShareUrl('telegram'))}&text=${text}`;
+    }
+    if (network === 'vk') {
+      return `https://vk.com/share.php?url=${encodeURIComponent(buildShareUrl('vk'))}&title=${text}`;
+    }
+    if (network === 'x') {
+      return `https://x.com/intent/post?url=${encodeURIComponent(buildShareUrl('x'))}&text=${text}`;
+    }
+    return CANONICAL_URL;
+  }
+
+  function positionSharePopover() {
+    const br = dom.shareBtn.getBoundingClientRect();
+    const w = dom.sharePopover.offsetWidth || 282;
+    const h = dom.sharePopover.offsetHeight || 236;
+    const margin = 12;
+    const left = clamp(br.right - w, margin, Math.max(margin, window.innerWidth - w - margin));
+    let top = br.bottom + 10;
+    if (top + h > window.innerHeight - margin) top = Math.max(margin, br.top - h - 10);
+    dom.sharePopover.style.left = `${Math.round(left)}px`;
+    dom.sharePopover.style.top = `${Math.round(top)}px`;
+  }
+
+  function openSharePopover() {
+    if (state.modalOpen) return;
+    closeBgPopover();
+    dom.sharePopover.hidden = false;
+    state.sharePopoverOpen = true;
+    dom.shareBtn.setAttribute('aria-expanded', 'true');
+    ['telegram', 'vk', 'x'].forEach((network) => {
+      const link = dom.sharePopover.querySelector(`[data-share="${network}"]`);
+      if (link) link.setAttribute('href', shareIntent(network));
+    });
+    positionSharePopover();
+    dom.sharePopover.focus({ preventScroll: true });
+    trackEvent('share_open', { year: state.year });
   }
 
   // ---------------------------------------------------------------------------
@@ -2438,7 +2578,7 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#e9ebef';
     ctx.font = '400 62px "Helvetica Neue", Helvetica, Arial, sans-serif';
-    ctx.fillText('My Year in Data', cx, cy - 12);
+    ctx.fillText(BRAND_NAME, cx, cy - 12);
 
     ctx.fillStyle = 'rgba(236, 239, 245, 0.46)';
     ctx.font = '500 20px "Helvetica Neue", Helvetica, Arial, sans-serif';
@@ -2482,6 +2622,21 @@
     ctx.restore();
   }
 
+  function drawExportWatermark(ctx, size) {
+    const baseline = size - 52;
+    ctx.save();
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 21px "Helvetica Neue", Helvetica, Arial, sans-serif';
+    ctx.fillStyle = 'rgba(236, 239, 245, 0.52)';
+    ctx.fillText(SITE_HOST, size - 72, baseline);
+    ctx.beginPath();
+    ctx.fillStyle = '#f3922f';
+    ctx.arc(size - 56, baseline, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function buildExportCanvas() {
     const size = 1600;
     const canvas = document.createElement('canvas');
@@ -2501,6 +2656,7 @@
     drawChart(ctx, geo, state.cells);
     drawExportCenter(ctx, size);
     drawExportLegend(ctx, size);
+    drawExportWatermark(ctx, size);
     return canvas;
   }
 
@@ -2518,15 +2674,17 @@
   function exportPNG() {
     try {
       const canvas = buildExportCanvas();
-      const filename = `my-year-in-data-${state.year}.png`;
+      const filename = `yearmetry-${state.year}.png`;
       if (canvas.toBlob) {
         canvas.toBlob((blob) => {
           if (blob) triggerDownload(URL.createObjectURL(blob), filename, true);
           else triggerDownload(canvas.toDataURL('image/png'), filename, false);
+          trackEvent('export_png', { year: state.year });
           showToast(`PNG за ${state.year} год сохранён`);
         }, 'image/png');
       } else {
         triggerDownload(canvas.toDataURL('image/png'), filename, false);
+        trackEvent('export_png', { year: state.year });
         showToast(`PNG за ${state.year} год сохранён`);
       }
     } catch (err) {
@@ -2561,7 +2719,7 @@
     const out = [];
 
     out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-labelledby="title desc">`);
-    out.push(`<title id="title">My Year in Data — ${state.year}</title>`);
+    out.push(`<title id="title">${BRAND_NAME} — ${state.year}</title>`);
     const grayCount = stats.total - stats.counts.reduce((sum, count) => sum + count, 0);
     out.push(`<desc id="desc">Круговая карта года: ${state.dayCount} ${pluralDays(state.dayCount)}, 48 получасовых ячеек в каждом дне. ${CATEGORIES.map((c, i) => `${c.label} ${formatPercent(stats.pct[i])}`).join(', ')}. Серых ячеек без категории: ${grayCount}. </desc>`);
     out.push('<defs><radialGradient id="bg" cx="55%" cy="46%" r="72%"><stop offset="0" stop-color="#0d0f13"/><stop offset=".48" stop-color="#08090b"/><stop offset="1" stop-color="#050607"/></radialGradient></defs>');
@@ -2641,7 +2799,7 @@
 
     // Центральный заголовок.
     out.push(`<g font-family="${SVG_FONT}" text-anchor="middle" dominant-baseline="central">`);
-    out.push(`<text x="${g.cx}" y="${g.cy - 12}" font-size="62" font-weight="400" fill="#e9ebef">My Year in Data</text>`);
+    out.push(`<text x="${g.cx}" y="${g.cy - 12}" font-size="62" font-weight="400" fill="#e9ebef">${BRAND_NAME}</text>`);
     const meta = `${state.year} · ${state.dayCount} ${pluralDays(state.dayCount)} · ${(state.dayCount * SLOTS).toLocaleString('ru-RU')} ячеек`;
     out.push(`<text x="${g.cx}" y="${g.cy + 46}" font-size="20" font-weight="500" fill="#ecf0f5" fill-opacity=".46" letter-spacing="1.1">${escapeXml(meta)}</text>`);
     out.push(`<text x="${g.cx}" y="${g.cy + 82}" font-size="17" font-weight="400" fill="#ecf0f5" fill-opacity=".3">одна ячейка = 30 минут</text>`);
@@ -2657,6 +2815,12 @@
       out.push(`<text x="${lx + 42}" y="${fmtSvg(cy)}" font-size="18" font-weight="600" fill="#eef1f6" fill-opacity=".82" letter-spacing="1.9">${cat.label}</text>`);
       out.push(`<text x="${lx + 246}" y="${fmtSvg(cy + 1)}" font-size="15.5" font-weight="500" fill="#ecf0f5" fill-opacity=".4" text-anchor="end">${escapeXml(formatPercent(stats.pct[i]))}</text>`);
     });
+    out.push('</g>');
+
+    // Водяной знак: адрес сайта.
+    out.push(`<g font-family="${SVG_FONT}" text-anchor="end" dominant-baseline="central">`);
+    out.push(`<text x="${size - 72}" y="${size - 52}" font-size="21" font-weight="600" fill="#ecf0f5" fill-opacity=".52" letter-spacing=".6">${escapeXml(SITE_HOST)}</text>`);
+    out.push(`<circle cx="${size - 56}" cy="${size - 52}" r="4" fill="#f3922f"/>`);
     out.push('</g></svg>');
     return out.join('\n');
   }
@@ -2664,9 +2828,10 @@
   function exportSVG() {
     try {
       const svg = buildExportSVG();
-      const filename = `my-year-in-data-${state.year}.svg`;
+      const filename = `yearmetry-${state.year}.svg`;
       const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
       triggerDownload(URL.createObjectURL(blob), filename, true);
+      trackEvent('export_svg', { year: state.year });
       showToast(`SVG для GitHub за ${state.year} год сохранён`);
     } catch (err) {
       showToast('Не удалось сохранить SVG — попробуйте ещё раз');
@@ -2781,10 +2946,13 @@
       if (state.bgPopoverOpen && !target.closest('.bg-popover, #bgBtn')) {
         closeBgPopover();
       }
+      if (state.sharePopoverOpen && !target.closest('.share-popover, #shareBtn')) {
+        closeSharePopover(false);
+      }
       if (state.pickerOpen && !target.closest('.picker')) {
         closePicker();
       }
-      if (state.selected && !target.closest('.picker, .legend, .topbar, #chartWrap, .modal, .bg-popover')) {
+      if (state.selected && !target.closest('.picker, .legend, .topbar, #chartWrap, .modal, .bg-popover, .share-popover')) {
         clearSelection();
       }
     }, true);
@@ -2799,6 +2967,21 @@
     dom.exportBtn.addEventListener('click', exportPNG);
     dom.embedBtn.addEventListener('click', openEmbedModal);
     dom.resetBtn.addEventListener('click', requestReset);
+
+    dom.shareBtn.addEventListener('click', toggleSharePopover);
+    if (dom.sharePopover) {
+      dom.sharePopover.querySelectorAll('[data-share]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const method = el.getAttribute('data-share');
+          if (method === 'copy') {
+            copyShareLink();
+            return;
+          }
+          trackEvent('share_click', { method, year: state.year });
+          closeSharePopover(true);
+        });
+      });
+    }
 
     dom.bgBtn.addEventListener('click', () => {
       if (state.bgDataUrl) {
@@ -2882,6 +3065,9 @@
         if (state.pickerOpen) {
           event.preventDefault();
           closePicker();
+        } else if (state.sharePopoverOpen) {
+          event.preventDefault();
+          closeSharePopover(true);
         } else if (state.bgPopoverOpen) {
           event.preventDefault();
           closeBgPopover();
@@ -2950,6 +3136,7 @@
     window.addEventListener('scroll', () => {
       hideTooltip();
       if (state.bgPopoverOpen) closeBgPopover();
+      if (state.sharePopoverOpen) closeSharePopover(false);
     }, { passive: true });
 
     // Изменение размера / плотности пикселей.
@@ -2960,6 +3147,7 @@
         resizeRaf = 0;
         resizeCanvas();
         if (state.bgPopoverOpen) positionBgPopover();
+        if (state.sharePopoverOpen) positionSharePopover();
       });
     };
 

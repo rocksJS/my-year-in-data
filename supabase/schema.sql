@@ -1,4 +1,4 @@
--- My Year in Data — схема облачного хранения.
+-- Yearmetry — схема облачного хранения.
 -- Выполните этот скрипт в Supabase: SQL Editor → New query → Run.
 
 create table if not exists public.years (

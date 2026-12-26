@@ -1,5 +1,5 @@
 /*
- * My Year in Data — demo data generator.
+ * Yearmetry — demo data generator.
  *
  * A year is stored as a flat array: days × 48 half-hour slots, starting at
  * 00:00. Values are indexes into CATEGORIES (see app.js).

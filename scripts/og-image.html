@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Yearmetry — OG image</title>
+<style>
+  @page { size: 1200px 630px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; background: #050607; }
+  body { position: relative; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #eef1f6; }
+  .bg {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at 78% 50%, rgba(52, 74, 128, .28) 0%, rgba(20, 28, 48, .12) 34%, rgba(5, 6, 7, 0) 62%),
+      linear-gradient(135deg, #0c1018 0%, #07090d 46%, #040506 100%);
+  }
+  .ring { position: absolute; top: 0; right: 0; width: 630px; height: 630px; overflow: hidden; }
+  .ring img {
+    position: absolute; left: -341.25px; top: -57.75px;
+    width: 1181.25px; height: 738.281px; max-width: none;
+    filter: saturate(1.04) contrast(1.02);
+  }
+  .ring::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 110px; z-index: 2;
+    background: linear-gradient(90deg, #050607 0%, rgba(5, 6, 7, .72) 42%, rgba(5, 6, 7, 0) 100%);
+  }
+  .content {
+    position: absolute; left: 64px; top: 0; bottom: 0; width: 500px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .brand-row { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .brand-mark { width: 30px; height: 30px; flex: none; }
+  .kicker {
+    font-size: 13px; font-weight: 600; letter-spacing: .22em; color: #9aa3b5;
+    text-transform: uppercase; white-space: nowrap;
+  }
+  h1 { margin: 0; font-size: 78px; line-height: 1; font-weight: 700; letter-spacing: -.028em; color: #f3f5f9; }
+  .sub {
+    margin: 22px 0 0; max-width: 450px;
+    font-size: 23px; line-height: 1.38; font-weight: 400; color: rgba(236, 239, 245, .72);
+  }
+  .meta {
+    margin: 18px 0 0; font-size: 15.5px; font-weight: 500; letter-spacing: .02em;
+    color: rgba(236, 239, 245, .44);
+  }
+  .site {
+    display: inline-flex; align-items: center; gap: 10px; align-self: flex-start;
+    margin-top: 32px; padding: 11px 22px 12px; border-radius: 999px;
+    background: #eef0f3; color: #0a0c10; font-size: 18px; font-weight: 700; letter-spacing: .01em;
+  }
+  .site .dot { width: 8px; height: 8px; border-radius: 50%; background: #f3922f; box-shadow: 0 0 0 4px rgba(243, 146, 47, .18); }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="ring"><img src="../preview.png" alt=""></div>
+  <div class="content">
+    <div class="brand-row">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+        <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1"/>
+        <circle cx="14" cy="4" r="1.8" fill="#e84a22"/>
+        <circle cx="20.43" cy="6.11" r="1.8" fill="#f3922f"/>
+        <circle cx="23.47" cy="11.89" r="1.8" fill="#d9df25"/>
+        <circle cx="21.71" cy="18.15" r="1.8" fill="#27a637"/>
+        <circle cx="16.33" cy="21.52" r="1.8" fill="#8a16b5"/>
+        <circle cx="11.67" cy="21.52" r="1.8" fill="#e0a3e2"/>
+        <circle cx="6.29" cy="18.15" r="1.8" fill="#8fd0e8"/>
+        <circle cx="4.53" cy="11.89" r="1.8" fill="#2e73dc"/>
+        <circle cx="7.57" cy="6.11" r="1.8" fill="#15439c"/>
+        <circle cx="14" cy="14" r="1.4" fill="rgba(255,255,255,.42)"/>
+      </svg>
+      <span class="kicker">Мой год в данных</span>
+    </div>
+    <h1>Yearmetry</h1>
+    <p class="sub">Круговая карта года из 17 520 получасовых ячеек</p>
+    <p class="meta">9 сфер жизни · 365 дней · одна ячейка = 30 минут</p>
+    <div class="site"><span class="dot"></span>yearmetry.online</div>
+  </div>
+</body>
+</html>

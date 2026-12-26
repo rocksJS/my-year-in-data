@@ -1,4 +1,4 @@
-name: Deploy My Year in Data to GitHub Pages
+name: Deploy Yearmetry to GitHub Pages
 
 on:
   push:

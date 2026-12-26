@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
- * Generates the neutral "My Year in Data" profile card for the current day.
+ * Generates the neutral "Yearmetry" profile card for the current day.
  *
  * - No categories, no legend, no year/counter captions — only month labels,
- *   the central title "My Year in Data" and the "Open" button.
+ *   the central title "Yearmetry" and the "Open" button.
  * - Days before today are filled with a silver gradient, today is bright white
  *   with brackets, future days stay dark. The card therefore changes every day.
  *
@@ -22,6 +22,8 @@ const SIZE = 1600;
 const SLOTS = 48;
 const TAU = Math.PI * 2;
 const HALF_PI = Math.PI / 2;
+const BRAND_NAME = 'Yearmetry';
+const SITE_HOST = 'yearmetry.online';
 const SVG_FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif";
 const MONTH_NAMES_EN = [
   'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
@@ -184,7 +186,7 @@ for (let day = 0; day < daysInYear; day++) {
 
 const out = [];
 out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" role="img" aria-labelledby="title desc">`);
-out.push(`<title id="title">My Year in Data</title>`);
+out.push(`<title id="title">${BRAND_NAME}</title>`);
 out.push(`<desc id="desc">Круговая карта года на ${today.day}.${String(today.month).padStart(2, '0')}.${currentYear}: ${todayIndex + 1}-й день из ${daysInYear}. Нажмите Open, чтобы открыть интерактивную версию.</desc>`);
 out.push('<defs><radialGradient id="bg" cx="55%" cy="46%" r="72%"><stop offset="0" stop-color="#0d0f13"/><stop offset=".48" stop-color="#08090b"/><stop offset="1" stop-color="#050607"/></radialGradient></defs>');
 out.push(`<rect width="${SIZE}" height="${SIZE}" fill="url(#bg)"/>`);
@@ -249,18 +251,24 @@ for (let m = 0; m < 12; m++) {
 out.push('</g>');
 
 // Центральный заголовок — единственная надпись в центре.
-out.push(`<text x="${geo.cx}" y="${geo.cy}" font-family="${SVG_FONT}" font-size="66" font-weight="400" fill="#eef1f6" text-anchor="middle" dominant-baseline="central" letter-spacing="-0.3">My Year in Data</text>`);
+out.push(`<text x="${geo.cx}" y="${geo.cy}" font-family="${SVG_FONT}" font-size="66" font-weight="400" fill="#eef1f6" text-anchor="middle" dominant-baseline="central" letter-spacing="-0.3">${BRAND_NAME}</text>`);
 
 // Кнопка Open.
 out.push('<g font-family="' + SVG_FONT + '" text-anchor="middle" dominant-baseline="central">');
 out.push('<rect x="1264" y="1424" width="292" height="78" rx="39" fill="#eef0f3"/>');
 out.push('<text x="1410" y="1464" font-size="31" font-weight="700" fill="#0a0c12" letter-spacing="0.6">Open</text>');
 out.push('</g>');
+
+// Водяной знак: адрес сайта.
+out.push(`<g font-family="${SVG_FONT}" dominant-baseline="central">`);
+out.push('<circle cx="52" cy="1548" r="4" fill="#f3922f"/>');
+out.push(`<text x="68" y="1548" font-size="20" font-weight="600" fill="#e6eaf2" fill-opacity=".4" letter-spacing=".6">${SITE_HOST}</text>`);
+out.push('</g>');
 out.push('</svg>');
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const outPath = process.env.PROFILE_CARD_OUT
   ? path.resolve(process.env.PROFILE_CARD_OUT)
-  : path.resolve(scriptDir, '..', 'my-year-in-data.svg');
+  : path.resolve(scriptDir, '..', 'yearmetry.svg');
 fs.writeFileSync(outPath, out.join('\n'), 'utf8');
 console.log(`Profile card written: ${outPath} (${currentYear}-${String(today.month).padStart(2, '0')}-${String(today.day).padStart(2, '0')}, day ${todayIndex + 1}/${daysInYear})`);
