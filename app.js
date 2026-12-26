@@ -926,32 +926,19 @@
     return { day, slot };
   }
 
-  function drawNowHighlight(ctx, geo, day, slot, pulse) {
+  // Квадратик текущего момента просто закрашивается белым цветом.
+  function drawNowCell(ctx, geo, day, slot) {
     const sr = geo.slots[slot];
-    const pad = Math.max(1.7, geo.size * 0.0024);
-    const h = sr.h + pad * 2;
-    const w = sr.w + pad * 2;
-    const radius = geo.radius + pad * 0.6;
-    const alpha = 0.55 + 0.45 * pulse;
     ctx.save();
     ctx.translate(geo.cx, geo.cy);
     ctx.rotate(dayRotation(day, geo));
-    ctx.shadowColor = `rgba(125, 211, 252, ${(0.7 * alpha).toFixed(3)})`;
-    ctx.shadowBlur = (Math.max(10, geo.size * 0.022) * alpha) + 2;
-    ctx.fillStyle = `rgba(186, 230, 253, ${(0.14 + 0.18 * alpha).toFixed(3)})`;
-    roundRectPath(ctx, sr.r - h / 2, -w / 2, h, w, radius);
+    ctx.fillStyle = '#ffffff';
+    roundRectPath(ctx, sr.r - sr.h / 2, -sr.w / 2, sr.h, sr.w, geo.radius);
     ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = Math.max(1.5, geo.size * 0.0024);
-    ctx.strokeStyle = `rgba(224, 242, 254, ${(0.55 + 0.45 * alpha).toFixed(3)})`;
-    roundRectPath(ctx, sr.r - h / 2, -w / 2, h, w, radius);
-    ctx.stroke();
     ctx.restore();
   }
 
   function drawOverlay() {
-
     if (!state.geo) return;
     const ctx = overlayCtx;
     const g = state.geo;
@@ -967,6 +954,9 @@
     indices.forEach((idx) => wedgeDays.add(Math.floor(idx / SLOTS)));
     wedgeDays.forEach((day) => drawDayWedge(ctx, g, day, 0.052));
     if (hov && !wedgeDays.has(hov.day)) drawDayWedge(ctx, g, hov.day, 0.03);
+
+    const nowCell = currentMomentCell();
+    if (nowCell) drawNowCell(ctx, g, nowCell.day, nowCell.slot);
 
     const anchorIdx = state.selected ? state.selected.day * SLOTS + state.selected.slot : -1;
     if (indices.length > 80) {
@@ -993,15 +983,8 @@
     }
     wedgeDays.forEach((day) => drawSelectionBrackets(ctx, g, day));
 
-    const nowCell = currentMomentCell();
-    if (nowCell) {
-      const pulse = 0.5 + 0.5 * Math.sin((Date.now() % 2400) / 2400 * Math.PI * 2);
-      drawNowHighlight(ctx, g, nowCell.day, nowCell.slot, pulse);
-    }
-
     ctx.restore();
   }
-
 
   function resizeCanvas() {
     // Замеряем геометрию без текущего zoom/pan, чтобы знать центр круга на экране.
@@ -3033,9 +3016,8 @@
     if (nowHighlightTimer) return;
     nowHighlightTimer = window.setInterval(() => {
       if (document.hidden) return;
-      if (state.year !== new Date().getFullYear()) return;
       drawOverlay();
-    }, 300);
+    }, 5000);
   }
 
   window.MyYearApp = {
