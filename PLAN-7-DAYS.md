@@ -36,7 +36,8 @@
 
 ## День 5 — запуски
 
-- [ ] Habr — черновик готов (`articles/habr.md`), нужно вычитать и опубликовать; затем VC.ru (история), Pikabu
+- [x] Habr — статья опубликована (26.12.2026; черновик, обложка и генераторы — в `articles/` и `scripts/`)
+- [ ] VC.ru (история), Pikabu
 - [ ] Reddit, Product Hunt, Hacker News
 - [ ] Обновить README и topics на GitHub
 
