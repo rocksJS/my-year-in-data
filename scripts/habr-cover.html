@@ -6,29 +6,30 @@
 <style>
   @page { size: 780px 440px; margin: 0; }
   * { box-sizing: border-box; }
-  html, body { width: 780px; height: 440px; margin: 0; overflow: hidden; background: #050607; }
+  html, body { width: 780px; height: 440px; margin: 0; overflow: hidden; background: #07090d; }
   body { position: relative; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #eef1f6; }
-  .bg {
-    position: absolute; inset: 0;
-    background:
-      radial-gradient(circle at 50% 50%, rgba(52, 74, 128, .34) 0%, rgba(20, 28, 48, .16) 34%, rgba(5, 6, 7, 0) 64%),
-      linear-gradient(135deg, #0a0e16 0%, #06080d 52%, #040506 100%);
-  }
+  .bg { position: absolute; inset: 0; background: #07090d; }
   .ring {
-    position: absolute; left: 50%; top: 50%; width: 440px; height: 440px;
-    transform: translate(-50%, -50%); overflow: hidden;
+    position: absolute; top: -10px; right: -10px; width: 460px; height: 460px; overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0px, #000 86px);
+    mask-image: linear-gradient(90deg, transparent 0px, #000 86px);
   }
   .ring img {
-    position: absolute; left: -238.333px; top: -40.333px;
-    width: 825px; height: 515.625px; max-width: none;
+    position: absolute; left: -249.167px; top: -42.167px;
+    width: 862.5px; height: 539.0625px; max-width: none;
     filter: saturate(1.06) contrast(1.03);
   }
   .ring-mask {
-    position: absolute; left: 50%; top: 50%; width: 208px; height: 208px;
+    position: absolute; left: 50%; top: 50%; width: 216px; height: 216px;
     transform: translate(-50%, -50%); border-radius: 50%;
-    background: radial-gradient(circle at 50% 46%, #0b0d12 0%, #07090d 68%, #06070a 100%);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .035);
+    background: #07090d;
   }
+  .content {
+    position: absolute; left: 46px; top: 0; bottom: 0; width: 360px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .name { margin: 0; font-size: 62px; line-height: 1; font-weight: 700; letter-spacing: -.03em; color: #f3f5f9; }
+  .desc { margin: 16px 0 0; max-width: 340px; font-size: 20px; line-height: 1.42; font-weight: 400; color: rgba(236, 239, 245, .66); }
 </style>
 </head>
 <body>
@@ -36,6 +37,10 @@
   <div class="ring">
     <img src="../preview.png" alt="">
     <div class="ring-mask"></div>
+  </div>
+  <div class="content">
+    <div class="name">Yearmetry</div>
+    <p class="desc">Мой год в данных — круговая карта года из 17 520 клеток</p>
   </div>
 </body>
 </html>
