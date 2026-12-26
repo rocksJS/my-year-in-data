@@ -15,7 +15,7 @@
 - [ ] Создать счётчики Яндекс.Метрики и GA4 и вписать их ID в `config.js` (`analytics.yandexMetrikaId`, `analytics.googleAnalyticsId`)
 - [x] Прописать DNS на reg.ru: A-записи `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`; CNAME `www` → `rocksjs.github.io` (сделано 26.12.2026)
 - [x] В GitHub → Settings → Pages указать custom domain `yearmetry.online` и включить Enforce HTTPS (сделано 26.12.2026; HTTPS уже работает)
-- [x] В Supabase → Authentication → URL Configuration добавить `https://yearmetry.online/` и `https://www.yearmetry.online/` в Site URL и Redirect URLs; старый `fuckbody.online/**` удалён (сделано 26.12.2026)
+- [x] В Supabase → Authentication → URL Configuration добавить `https://yearmetry.online/` и `https://www.yearmetry.online/` в Site URL и Redirect URLs; старый домен удалён (сделано 26.12.2026)
 
 ## День 2 — английская версия и SEO-страницы
 
