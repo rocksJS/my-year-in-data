@@ -7,7 +7,7 @@
 ### Добавлено
 
 - **Бренд Yearmetry.** Заголовок, шапка, центр круга, экспорт PNG/SVG, GitHub-карточка, превью и документация переименованы в Yearmetry; русский подзаголовок «Мой год в данных» сохранён. Внутренние ключи `localStorage` и имена JS-API не менялись, чтобы не потерять данные пользователей.
-- **Домен `yearmetry.online`:** canonical, Open Graph/Twitter Card, `CNAME`, ссылки «Поделиться» и водяные знаки. Старый `fuckbody.online` больше не используется в проекте.
+- **Домен `yearmetry.online`:** canonical, Open Graph/Twitter Card, `CNAME`, ссылки «Поделиться» и водяные знаки. Старый домен больше не используется в проекте.
 - **Водяные знаки:** `yearmetry.online` на экспорте PNG и SVG (с акцентной точкой), в GitHub-карточке (`scripts/profile-card.mjs`) и на превью.
 - **Меню «Поделиться»:** кнопка в тулбаре — Telegram, ВКонтакте, X и «Скопировать ссылку»; ссылки содержат UTM-метки (`utm_source`, `utm_medium=social`, `utm_campaign=share_button`, `utm_content=year_<год>`).
 - **OG-превью:** `og-image.png` 1200 × 630 и генератор `scripts/build-og-image.ps1` + `scripts/og-image.html` (свежий скриншот приложения + бренд).
