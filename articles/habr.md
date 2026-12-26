@@ -8,6 +8,7 @@
 
 Перед публикацией:
 - загрузить картинки в редактор Habr: preview.png (обложка) и articles/share.png;
+- обложка для настроек публикации: articles/habr-cover.png (780×440);
 - проверить ссылки: https://yearmetry.online/ и https://github.com/rocksJS/my-year-in-data;
 - при желании заменить заголовок на один из вариантов выше.
 -->
