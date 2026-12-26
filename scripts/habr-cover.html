@@ -11,77 +11,31 @@
   .bg {
     position: absolute; inset: 0;
     background:
-      radial-gradient(circle at 76% 48%, rgba(52, 74, 128, .35) 0%, rgba(20, 28, 48, .16) 36%, rgba(5, 6, 7, 0) 66%),
-      linear-gradient(135deg, #0c1018 0%, #07090d 48%, #040506 100%);
+      radial-gradient(circle at 50% 50%, rgba(52, 74, 128, .34) 0%, rgba(20, 28, 48, .16) 34%, rgba(5, 6, 7, 0) 64%),
+      linear-gradient(135deg, #0a0e16 0%, #06080d 52%, #040506 100%);
   }
-  .ring { position: absolute; top: 0; right: 0; width: 440px; height: 440px; overflow: hidden; }
+  .ring {
+    position: absolute; left: 50%; top: 50%; width: 440px; height: 440px;
+    transform: translate(-50%, -50%); overflow: hidden;
+  }
   .ring img {
     position: absolute; left: -238.333px; top: -40.333px;
     width: 825px; height: 515.625px; max-width: none;
-    filter: saturate(1.05) contrast(1.02);
+    filter: saturate(1.06) contrast(1.03);
   }
-  .ring::before {
-    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 96px; z-index: 2;
-    background: linear-gradient(90deg, #07090e 0%, rgba(7, 9, 14, .72) 45%, rgba(7, 9, 14, 0) 100%);
+  .ring-mask {
+    position: absolute; left: 50%; top: 50%; width: 208px; height: 208px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(circle at 50% 46%, #0b0d12 0%, #07090d 68%, #06070a 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .035);
   }
-  .ring-center {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    width: 138px; height: 138px; border-radius: 50%; z-index: 3;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 50% 42%, #0d1016 0%, #080a0e 68%);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), 0 0 30px rgba(0, 0, 0, .35);
-  }
-  .ring-center .year { font-size: 36px; font-weight: 700; line-height: 1; letter-spacing: -.02em; color: #f3f5f9; }
-  .ring-center .sub { margin-top: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: rgba(236, 239, 245, .45); }
-  .content {
-    position: absolute; left: 34px; top: 0; bottom: 0; width: 380px;
-    display: flex; flex-direction: column; justify-content: center;
-  }
-  .brand-row { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; }
-  .brand-mark { width: 22px; height: 22px; flex: none; }
-  .kicker { font-size: 10px; font-weight: 600; letter-spacing: .19em; color: #9aa3b5; text-transform: uppercase; white-space: nowrap; }
-  .num { margin: 0; font-size: 82px; line-height: .95; font-weight: 800; letter-spacing: -.035em; color: #f3f5f9; }
-  .line2 { margin-top: 8px; font-size: 30px; line-height: 1.14; font-weight: 700; letter-spacing: -.01em; color: #f3f5f9; }
-  .line3 { margin-top: 2px; font-size: 30px; line-height: 1.14; font-weight: 700; letter-spacing: -.01em; color: #f3922f; }
-  .site {
-    display: inline-flex; align-items: center; gap: 8px; align-self: flex-start;
-    margin-top: 22px; padding: 7px 14px 8px; border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06);
-    color: #e8ecf3; font-size: 13px; font-weight: 600; letter-spacing: .01em;
-  }
-  .site .dot { width: 6px; height: 6px; border-radius: 50%; background: #f3922f; }
 </style>
 </head>
 <body>
   <div class="bg"></div>
   <div class="ring">
     <img src="../preview.png" alt="">
-    <div class="ring-center">
-      <span class="year">2026</span>
-      <span class="sub">в клетках</span>
-    </div>
-  </div>
-  <div class="content">
-    <div class="brand-row">
-      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
-        <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1"/>
-        <circle cx="14" cy="4" r="1.8" fill="#e84a22"/>
-        <circle cx="20.43" cy="6.11" r="1.8" fill="#f3922f"/>
-        <circle cx="23.47" cy="11.89" r="1.8" fill="#d9df25"/>
-        <circle cx="21.71" cy="18.15" r="1.8" fill="#27a637"/>
-        <circle cx="16.33" cy="21.52" r="1.8" fill="#8a16b5"/>
-        <circle cx="11.67" cy="21.52" r="1.8" fill="#e0a3e2"/>
-        <circle cx="6.29" cy="18.15" r="1.8" fill="#8fd0e8"/>
-        <circle cx="4.53" cy="11.89" r="1.8" fill="#2e73dc"/>
-        <circle cx="7.57" cy="6.11" r="1.8" fill="#15439c"/>
-        <circle cx="14" cy="14" r="1.4" fill="rgba(255,255,255,.42)"/>
-      </svg>
-      <span class="kicker">Мой год в данных</span>
-    </div>
-    <div class="num">17 520</div>
-    <div class="line2">причин бросить</div>
-    <div class="line3">обычный календарь</div>
-    <div class="site"><span class="dot"></span>yearmetry.online</div>
+    <div class="ring-mask"></div>
   </div>
 </body>
 </html>
